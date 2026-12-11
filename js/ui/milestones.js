@@ -172,6 +172,8 @@ G.ui.milestones = (function () {
     next: next,
     native: true, open: open, update: update, draw: draw, tap: tap, step: step, drawLine: drawLine, checkNow: checkNow, mark: mark, MARKS: MARKS,
     rect: function () { lay(); return R; },
+    probe: function () { lay(); return { top: top, show: show, n: G.data.milestones.length, rect: R.slice() }; }, // Phase 147
+    lineOn: function () { return curT > 0 && !!cur; }, // Phase 147: the reached line is showing (the pier's hint steps under it)
     // dbg.milestones(): each with done or its progress; this sitting's counts; the queue
     info: function () {
       var L = G.data.milestones, o = [], save = G.state.save;

@@ -239,6 +239,11 @@ G.core.device = (function () {
     return out;
   }
   // The game canvas's box in the page's own space (CSS px): left, top, width, height.
+  // Phase 147: the other way (tools/touch.js): a point in the page's own (turned) space as the screen's client px.
+  function toClient(vx, vy, out) {
+    if (info.rot) { out[0] = info.rotW - vy; out[1] = vx; } else { out[0] = vx; out[1] = vy; }
+    return out;
+  }
   function box() { return [info.left, info.top, info.cssW, info.cssH]; }
 
   // 57.3: the portrait notice, over the running game (input still goes through), in the
@@ -287,7 +292,7 @@ G.core.device = (function () {
   }
 
   return {
-    attach: attach, fit: fit, touch: touch, drawNotice: drawNotice, report: report, toVirtual: toVirtual, box: box, rotated: function () { return !!info.rot; },
+    attach: attach, fit: fit, touch: touch, drawNotice: drawNotice, report: report, toVirtual: toVirtual, toClient: toClient, box: box, rotated: function () { return !!info.rot; },
     ios: ios, wantsHomeScreen: wantsHomeScreen, buzz: buzz, canVibrate: canVibrate, persisted: function () { return info.persisted; }, // Phase 91
     canFullscreen: canFullscreen, isFullscreen: isFullscreen, setFullscreen: setFullscreen, budget: budget, paintIcon: paintIcon, ICON: ICON,
     portrait: function () { return info.portrait; },

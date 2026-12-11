@@ -112,6 +112,7 @@ G.core.input = (function () {
     else if (cur === 'controls') OPEN.push(U.controls.rect());
     else if (cur === 'map') addAll(U.map.rects());
     else if (cur === 'journal') addAll(U.journal.rects());
+    else if (cur === 'milestones') OPEN.push(U.milestones.rect()); // Phase 147: the ESC key kept off it
     if (sc === 'sailing') {
       if (U.card && U.card.isOpen()) OPEN.push(U.card.rect()); if (U.setup && U.setup.isOpen()) OPEN.push(U.setup.rect()); if (U.dock && U.dock.isOpen()) addAll(U.dock.rects());
       var p = U.panel.pic(); HUD_CORNER[0] = p[0]; HUD_CORNER[1] = p[1]; OPEN.push(HUD_CORNER);
@@ -244,8 +245,39 @@ G.core.input = (function () {
     if (stillOn()) return p.w > 0 && x >= p.x - 2 && x < p.x + p.w + 2 && y >= p.y - 2 && y < p.y + p.h + 2;
     return inRect(p, x, y, 2);
   }
+  // Phase 147 (PLAN_UX.md round 7): in a menu a touch acts when it lifts, not when it lands, so
+  // a finger can drag a list instead: moving it up or down a row's height (DRAG_ROW CSS px)
+  // presses down or up once (the list scrolls under the finger, as on a phone), and a touch
+  // that moved past DRAG_SLOP chooses nothing when it lifts. Lists only (dragOK); the chart and
+  // the rooms' boxes keep a plain tap. The on-screen keys (ESC) still act at once.
+  var DRAG_SLOP = 10, DRAG_ROW = 28, mt = { id: -1, gx: 0, gy: 0, y0: 0, drag: false, steps: 0, scroll: false };
+  function dragOK() {
+    var U = G.ui || {}, cur = U.menu && U.menu.current(), sc = G.core.state.sceneName && G.core.state.sceneName();
+    if (cur) return cur === 'pause' || cur === 'milestones' || cur === 'controls' || cur === 'journal';
+    if (sc === 'sailing') return !!(U.setup && U.setup.isOpen());
+    if (sc === 'shop') return !!(U.shop && U.shop.scrolls && U.shop.scrolls());
+    return false;
+  }
+  function liftTap() { var U = G.ui || {}; return layout().mode === 'menu' || !!(U.menu && U.menu.current() === 'title'); }
+  function touchMove(id, gx, gy) {
+    if (mt.id !== id) return;
+    var css = (G.ui && G.ui.panel && G.ui.panel.layer.gameCss) || 1, dy = (gy - mt.y0) * css;
+    if (!mt.drag && Math.abs((gy - mt.gy) * css) + Math.abs((gx - mt.gx) * css) > DRAG_SLOP) mt.drag = true;
+    if (!mt.drag || !mt.scroll) return;
+    var want = dy < 0 ? Math.floor(-dy / DRAG_ROW) : -Math.floor(dy / DRAG_ROW);    // the finger up a row: the list down a row
+    while (mt.steps !== want) {
+      var d = want > mt.steps ? 1 : -1;
+      press('drag' + id, d > 0 ? 'down' : 'up'); release('drag' + id); dragStep = true;
+      mt.steps += d; drags++;
+    }
+  }
+  var drags = 0, dragStep = false;
   function touchDown(id, gx, gy) {
     touched = true;
+    if (mt.id < 0 && liftTap() && !hit(gx, gy)) {
+      mt.id = id; mt.gx = gx; mt.gy = gy; mt.y0 = gy; mt.drag = false; mt.steps = 0; mt.scroll = dragOK();
+      return;
+    }
     if (pend.id < 0 && pCorner(gx, gy)) {
       pend.id = id; pend.fired = false;
       pend.timer = setTimeout(function () { if (pend.id === id) { pend.fired = true; press('touch' + id, 'still'); } }, LONG * 1000);
@@ -254,6 +286,11 @@ G.core.input = (function () {
     press('touch' + id, zone(gx, gy));
   }
   function touchUp(id) {
+    if (mt.id === id) {
+      mt.id = -1;
+      if (!mt.drag) { press('touch' + id, zone(mt.gx, mt.gy)); release('touch' + id); }
+      return;
+    }
     if (pend.id === id) {
       clearTimeout(pend.timer); pend.id = -1;
       if (!pend.fired) { press('touch' + id, 'pause'); }                        // a short touch: P, pressed and let go this step
@@ -313,6 +350,14 @@ G.core.input = (function () {
         touchDown(t.identifier, pt[0], pt[1]);
       }
     }, { passive: false });
+    document.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        gamePt(canvas, t.clientX, t.clientY, pt);
+        touchMove(t.identifier, pt[0], pt[1]);
+      }
+    }, { passive: false });
     var lift = function (e) {
       if (e.cancelable) e.preventDefault();
       for (var i = 0; i < e.changedTouches.length; i++) touchUp(e.changedTouches[i].identifier);
@@ -348,6 +393,7 @@ G.core.input = (function () {
   }
 
   function endStep() {
+    dragStep = false;
     for (var i = 0; i < NAMES.length; i++) {
       var a = acts[NAMES[i]];
       a.pressed = false;
@@ -369,7 +415,8 @@ G.core.input = (function () {
     showButtons: function () { return touched || mouseNear || !!(G.core.device && G.core.device.touch()); },
     // Tests: a touch at game pixel (gx, gy), down or up (id tells touches apart).
     touch: function (id, gx, gy, isDown) { touched = true; if (isDown) touchDown(id, gx, gy); else touchUp(id); },
-    woke: function () { return wakeT >= 0; }, // 90.4: the first touch has woken the page
+    drags: function () { return drags; }, dragged: function () { return dragStep; }, // Phase 147: the up/down presses a dragging finger made
+    woke: function () { return wakeT >= 0 && mt.id < 0; }, // 90.4: the first touch has woken the page (Phase 147: once it lifts, if a menu waits for that)
     // True when any action is held or was pressed this step (the HUD's idle fade, P1-7).
     any: function () { for (var k in acts) if (acts[k].held || acts[k].pressed) return true; return false; },
     move: function () { return (acts.right.held ? 1 : 0) - (acts.left.held ? 1 : 0); }

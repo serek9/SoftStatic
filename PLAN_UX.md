@@ -158,3 +158,22 @@ Four fish caught (420 coins), then the player only watches the screen.
 
 ### Phase 144: Tips take turns
 A tip that is not one of the basics (cast, wait, reel in) steps aside after 25 s on screen, so the next can speak; the basics stay until done. Measured: journal → tackle at 26 s → shop at 52 s.
+
+---
+
+# Round 7, Phase 147
+
+## 12. Audit (2026-12-11, the user's report: "some menus look wrong on some phones, and not every place on the chart can be tapped")
+Every menu opened by script on eleven emulated screens in headless Chromium (iPhone SE, a 568×320 Android, iPhone 13 sideways and upright, Galaxy S8, Pixel 7, Pro Max, a foldable's 653×280 cover screen, iPad, and the SE and the small Android with Large text), screenshots read, then driven with real touch events.
+
+**The findings:**
+- **The chart:** on a phone the place card (on the UI layer, about half the screen wide) sat over a corner of the chart wherever it fitted, hiding two to five stops (Copperbend, the Pines, Russetwood, Wreckhollow or the Bait Shop by screen), and a tap there still chose the hidden stop instead of the card's button. The ESC key sat in the first free corner, over Tamarack Lake on screens with no margin. A stop took a tap only within 10 game px of its mark (about 19 CSS px).
+- **Short lists:** on short screens (the foldable, 568×320, Large text) the MENU shows 4–6 of its 8 rows and SETTINGS 4–8 of 15; the rest scroll only by tapping a 12 px ^/v mark at the list's edge (not drawn at all when the edge row is a heading), and nothing scrolls by dragging.
+- **The shop's lure list:** on short screens the item panel ran off the bottom of the screen (its keys cut off); the list's foot said `A/D page` on a phone and was a 16 px strip.
+- **Others:** with Large text on a small phone the tackle panel ran off the screen's side; the journal's tiles ran under its hint row; the ESC key sat over the milestones page (not in the list of panels it keeps off); the pier's TAP hint was drawn over a milestone's line.
+
+### Phase 147: Menus a thumb can use
+- **The chart on a phone:** the card goes where it hides no stop (searched along the edges and across the picture, the margins too), never the chosen one, leaving a corner for the ESC key, which keeps off the stops as well. Its text sits beside one GO button (TRAVEL, GO IN, PAY 120c); ESC closes. Where no place hides nothing, a smaller card (the name over the button) and then the button alone. On the card a tap is the card's; elsewhere a tap takes the nearest stop within 26 CSS px of its mark or name.
+- **Drag to scroll:** in a menu a touch acts when it lifts, so a finger can drag the MENU, SETTINGS, milestones, controls, journal, tackle panel and shop list a row at a time (a touch that moved chooses nothing); the MENU stops at its ends instead of wrapping. The ^/v marks show on heading rows too.
+- **Fitting:** the shop's item panel stands beside the list (or under a one- or two-row list) when the two do not fit one over the other, and its foot is a thumb's height reading `< page >`; Large text on a phone only grows where the menus still fit (320 × 180 UI px); the journal shows fewer tile rows rather than tiles under its hints; the ESC key keeps off the milestones page; the pier's hint steps under a milestone's line.
+- **The check:** `node tools/touch.js` taps every stop, every MENU and SETTINGS row (dragging to the ones out of view), the milestones, controls, journal, tackle panel and shop list on all eleven screens, and checks each panel is on the screen, clear of the ESC key, with rows of 26 CSS px or more.

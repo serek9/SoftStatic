@@ -92,5 +92,6 @@ G.ui.controls = (function () {
     return { rows: ROWS.length, missing: missing, pass: missing.length === 0 };
   }
 
-  return { native: true, open: open, update: update, draw: draw, tap: tap, check: check, rect: function () { lay(); return R; } };
+  return { native: true, open: open, update: update, draw: draw, tap: tap, check: check, rect: function () { lay(); return R; },
+    probe: function () { lay(); return { top: top, show: show, n: ROWS.length, rect: R.slice() }; } }; // Phase 147
 })();

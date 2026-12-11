@@ -198,25 +198,101 @@ G.ui.map = (function () {
 
   var chart = null, sel = 0, phase = 'map', t = 0, dest = null, lastMs = 0, lastDest = '';
   var cur = { x: 0, y: 0 };                                          // Phase 66: the selection's brackets, sliding to the chosen stop
-  var info = { name: '', status: '', key: 'wood', hint: '', lines: [] }; // hint: what Space does here
+  var info = { name: '', status: '', key: 'wood', hint: '', lines: [], small: false, shown: 0 }; // hint: what Space does here
   // Phase 46: the place card, a small panel (G.ui.panel) at the bottom left, over the chart.
   var CARD = G.ui.panel.place(240, 74, 'bl', [0, 0, 240, 74]);
   CARD[0] += 10; CARD[1] -= 10; // Phase 54: inside the chart's panel
   // Phase 90: the card on the UI layer (at the picture's bottom left), laid out again when the
   // layer changes; on a phone its two actions are buttons a thumb can take (GO_B, SHUT_B).
   var lv = -1, KH = 11, GO_B = [0, 0, 0, 0], SHUT_B = [0, 0, 0, 0], CARD_RECTS = [CARD];
-  function lay() {
+  // Phase 147 (PLAN_UX.md round 7): on the UI layer the card goes where it hides the fewest
+  // stops (never the chosen one) and leaves a corner free for the ESC key; on a phone it is
+  // narrower, its text beside one GO button (ESC closes, so CLOSE shows only when no corner is
+  // free). SR holds each stop's mark and name as a UI-px rect, for that and for rects().
+  var SR = [], SR_N = 0, RECTS = [CARD], escFree = true, NX = 25, NY = 9;
+  for (var q = 0; q < STOPS.length; q++) SR.push([0, 0, 0, 0]);
+  function stopRects() {
     var U = G.ui.panel;
-    if (lv === U.ver()) return;
-    lv = U.ver(); KH = U.btnH();
-    var h = U.touch() ? 74 - U.KEY_H + KH : 74;
-    // on the layer the card is bigger, so it keeps to the side away from the chosen stop
-    U.place(240, h, U.on() && STOPS[sel] && STOPS[sel].x < 320 ? 'br' : 'bl', CARD); CARD[2] = 240; CARD[3] = h;
-    if (!U.on()) { CARD[0] += 10; CARD[1] -= 10; }
-    var by = CARD[1] + CARD[3] - U.PAD - KH, bw = 92;
-    SHUT_B[0] = CARD[0] + CARD[2] - U.PAD - 64; SHUT_B[1] = by; SHUT_B[2] = 64; SHUT_B[3] = KH;
-    GO_B[0] = SHUT_B[0] - 6 - bw; GO_B[1] = by; GO_B[2] = bw; GO_B[3] = KH;
-    if (info.status) info.lines = F.wrap(info.status, CARD[2] - 2 * U.PAD);
+    for (var i = 0; i < STOPS.length; i++) {
+      if (!nameW[i]) { names[i] = stopName(STOPS[i]); nameW[i] = F.measureBold(names[i]); }
+      var s = STOPS[i], lx = labelX(i), ly = s.y + (s.ry || 8) + 6, r = SR[i];
+      var x0 = Math.min(s.x - 8, lx - 4), x1 = Math.max(s.x + 8, lx + nameW[i] + 4), y0 = s.y - (s.id === hereId() ? 18 : (s.kind === 'loc' ? 6 : 11)), y1 = ly + 11;
+      r[0] = U.ux(x0); r[1] = U.uy(y0); r[2] = U.ux(x1) - r[0]; r[3] = U.uy(y1) - r[1];
+    }
+    SR_N = STOPS.length;
+  }
+  function meets(a, x, y, w, h) { return x < a[0] + a[2] && a[0] < x + w && y < a[1] + a[3] && a[1] < y + h; }
+  // True when some screen corner has room for the ESC key clear of the card at x, y and every stop.
+  function cornerFree(x, y, w, h) {
+    var U = G.ui.panel, L = U.layer, bs = U.fromCss(44, 20), E = 6, k, i;
+    for (k = 0; k < 4; k++) {
+      var cx = (k & 1) ? U.VW() - L.insR - E - bs : L.insL + E, cy = (k & 2) ? U.VH() - E - bs : E;
+      if (meets([x, y, w, h], cx, cy, bs, bs)) continue;
+      for (i = 0; i < SR_N; i++) if (meets(SR[i], cx, cy, bs, bs)) break;
+      if (i === SR_N) return true;
+    }
+    return false;
+  }
+  // Where a w × h card hides least: [x, y, score]. The candidates: the bottom edge, the top edge,
+  // then rows between (on the screen, the margins beside the picture too); a stop
+  // hidden scores 100, the chosen one 10000, no corner left for the ESC key 1000.
+  var SPOT = [0, 0, 0];
+  function spot(w, h) {
+    var U = G.ui.panel, touch = U.touch(), p = U.pic(), L = U.layer, x0 = L.insL + 4, x1 = U.VW() - L.insR - 4 - w, yT = Math.max(4, p[1] + 8), yB = Math.min(U.VH() - 4, p[1] + p[3] - 8) - h;
+    var k, i, n = 0; SPOT[2] = 1e9;
+    for (k = 0; k < NX * NY; k++) {                                                // rows from the bottom edge up, then the top edge
+      var cx = x0 + Math.round((x1 - x0) * (k % NX) / (NX - 1)), r = Math.floor(k / NX);
+      var cy = r === 0 ? yB : (r === 1 ? yT : yB - Math.round((yB - yT) * (r - 1) / (NY - 1)));
+      if (x1 < x0) cx = Math.max(0, (U.VW() - w) >> 1);
+      var sc = n++ * 0.01;                                                           // the order breaks ties: bottom left first
+      for (i = 0; i < SR_N; i++) if (meets(SR[i], cx, cy, w, h)) sc += i === sel ? 10000 : 100;
+      if (touch && !cornerFree(cx, cy, w, h)) sc += 1000;
+      if (sc < SPOT[2]) { SPOT[0] = cx; SPOT[1] = cy; SPOT[2] = sc; }
+    }
+    return SPOT;
+  }
+  function lay() {
+    var U = G.ui.panel, touch = U.touch();
+    if (lv === U.ver() + 1000 * sel) return;
+    lv = U.ver() + 1000 * sel; KH = U.btnH();
+    if (!U.on()) {
+      U.place(240, 74, 'bl', CARD); CARD[0] += 10; CARD[1] -= 10; CARD[2] = 240; CARD[3] = 74;
+      if (info.status) info.lines = F.wrap(info.status, CARD[2] - 2 * U.PAD);
+      return;
+    }
+    stopRects();
+    // the full card (the text beside the GO button on a phone), then, when that cannot help
+    // hiding some stop, a small one: the name on its tab over the button (or one line)
+    var goW = touch && info.hint ? Math.max(64, U.buttonW(goWord())) : 0, tabW = F.measureBold(info.name) + 18 + 2 * U.PAD;
+    var w = touch ? Math.min(240, U.VW() - 16) : 240;
+    info.lines = info.status ? F.wrap(info.status, w - 2 * U.PAD - (goW ? goW + 6 : 0)) : [];
+    var nl = Math.min(touch ? 4 : 3, info.lines.length), h = touch ? U.TAB + 2 * U.PAD + Math.max(nl * U.ROW, goW ? KH : 0) : 74;
+    var pick = spot(w, h), px = pick[0], py = pick[1], ps = pick[2];
+    info.small = false;
+    if (touch && ps >= 100) {
+      var w2 = Math.max(tabW, goW ? goW + 2 * U.PAD : Math.min(w, F.measure(info.lines[0] || '') + 2 * U.PAD)), h2 = U.TAB + 2 * U.PAD + (goW ? KH : U.ROW);
+      var pick2 = spot(w2, h2);
+      if (pick2[2] < ps) { px = pick2[0]; py = pick2[1]; ps = pick2[2]; w = w2; h = h2; info.small = true; nl = goW ? 0 : 1; }
+      if (ps >= 100) {                                                               // the least: the GO button alone, or a line (the name is lit on the chart)
+        var w3 = goW ? goW + 2 * U.PAD : Math.min(w, F.measure(info.lines[0] || '') + 2 * U.PAD), h3 = (goW ? KH : U.ROW) + 2 * U.PAD, pick3 = spot(w3, h3);
+        if (pick3[2] < ps) { px = pick3[0]; py = pick3[1]; w = w3; h = h3; info.small = 'bare'; nl = goW ? 0 : 1; }
+      }
+    }
+    var bx = px, by = py;
+    escFree = !touch || cornerFree(bx, by, w, h);
+    if (touch && !escFree) h += KH + 4;
+    CARD[0] = bx; CARD[1] = Math.min(by, U.VH() - h); CARD[2] = w; CARD[3] = h;
+    if (touch) {
+      GO_B[0] = info.small ? CARD[0] + ((w - goW) >> 1) : CARD[0] + w - U.PAD - goW; GO_B[1] = info.small === 'bare' ? CARD[1] + U.PAD : CARD[1] + U.TAB + ((h - U.TAB - (escFree ? 0 : KH + 4) - KH) >> 1); GO_B[2] = goW; GO_B[3] = KH;
+      info.shown = nl;
+      SHUT_B[0] = CARD[0] + w - U.PAD - 64; SHUT_B[1] = CARD[1] + h - U.PAD - KH; SHUT_B[2] = escFree ? 0 : 64; SHUT_B[3] = KH;
+    } else {
+      var yb = CARD[1] + CARD[3] - U.PAD - KH;
+      SHUT_B[0] = CARD[0] + CARD[2] - U.PAD - 64; SHUT_B[1] = yb; SHUT_B[2] = 64; SHUT_B[3] = KH;
+      GO_B[0] = SHUT_B[0] - 6 - 92; GO_B[1] = yb; GO_B[2] = 92; GO_B[3] = KH;
+    }
+    RECTS.length = 1;
+    for (i = 0; i < SR_N; i++) RECTS.push(SR[i]);
   }
 
   function stopName(s) {
@@ -248,9 +324,8 @@ G.ui.map = (function () {
   }
 
   function describe() {
-    lv = -1; lay();
     describeStop();
-    info.lines = F.wrap(info.status, CARD[2] - 2 * G.ui.panel.PAD);
+    lv = -1; lay();
   }
   function describeStop() {
     var s = STOPS[sel], save = G.state.save, v = verdict(s), L = G.data.locations[s.id];
@@ -407,11 +482,14 @@ G.ui.map = (function () {
     ctx.fillRect(bx - 10, by + 9, 6, 2); ctx.fillRect(bx + 5, by + 9, 6, 2); ctx.fillRect(bx - 10, by + 6, 2, 5); ctx.fillRect(bx + 9, by + 6, 2, 5);
     lay();
     var c = U.begin(ctx), x = CARD[0], y = CARD[1];                                  // Phase 90: the card on the UI layer
-    U.frame(c, x, y, CARD[2], CARD[3], info.name);
-    for (i = 0; i < info.lines.length && i < 3; i++) F.drawText(c, info.lines[i], U.left(x), U.top(y) + i * U.ROW, info.key === 'rust' ? 'rust_hi' : 'fog_light');
-    if (U.touch()) {                                                                  // a thumb's buttons: go (or buy), close
-      if (info.hint) U.button(c, GO_WORDS[info.hint] || 'GO', GO_B[0], GO_B[1], GO_B[2], GO_B[3], G.core.input.held('action') ? 2 : 1);
-      U.button(c, 'CLOSE', SHUT_B[0], SHUT_B[1], SHUT_B[2], SHUT_B[3], 0);
+    if (info.small === 'bare') { U.frame(c, x, y - U.TAB, CARD[2], CARD[3] + U.TAB, ''); }   // Phase 147: no tab; the frame's body is the card
+    else U.frame(c, x, y, CARD[2], CARD[3], info.name);
+    var nl = U.touch() ? info.shown : 3;
+    var ty = info.small === 'bare' ? y + U.PAD + 1 : U.top(y);
+    for (i = 0; i < info.lines.length && i < nl; i++) F.drawText(c, info.lines[i], U.left(x), ty + i * U.ROW, info.key === 'rust' ? 'rust_hi' : 'fog_light');
+    if (U.touch()) {                                                                  // a thumb's button: go (or buy); the ESC key closes
+      if (info.hint) U.button(c, goWord(), GO_B[0], GO_B[1], GO_B[2], GO_B[3], G.core.input.held('action') ? 2 : 1);
+      if (SHUT_B[2]) U.button(c, 'CLOSE', SHUT_B[0], SHUT_B[1], SHUT_B[2], SHUT_B[3], 0);
     } else {
       var hx = U.left(x), hy = y + CARD[3] - U.PAD - U.KEY_H;
       if (info.hint) hx += U.hint(c, 'SPACE', info.hint, hx, hy);
@@ -420,42 +498,76 @@ G.ui.map = (function () {
     G.core.view.begin(ctx, true);
     if (phase === 'out') { M.dim(ctx, t / FADE); ff(ctx, t / FADE, false); }
   }
+  // Phase 147: on a phone the buy button names the price (the small card has no room for the line that does).
+  var goTxt = '', goFor = '';
+  function goWord() {
+    if (info.hint !== 'pay and travel') return GO_WORDS[info.hint] || 'GO';
+    var id = STOPS[sel].id;
+    if (goFor !== id) { goFor = id; goTxt = 'PAY ' + G.data.locations[id].cost + 'c'; }
+    return goTxt;
+  }
   var GO_WORDS = { 'go in': 'GO IN', travel: 'TRAVEL', 'pay and travel': 'BUY & GO' };
 
   // Phase 59.2: a touch on the map. A stop (its mark or its name) by the row rule: the first
   // tap selects it, a tap on the selected stop goes; the card's SPACE hint goes too, its M
   // hint closes. Anywhere else (and while travelling), nothing.
+  // Phase 147: on the UI layer the card comes first (a tap on it never reaches a stop under
+  // it); on a phone a tap picks the nearest stop within a thumb's reach (STOP_CSS), its mark
+  // or its name.
+  var STOP_CSS = 26;
   function tap(gx, gy) {
     if (phase !== 'map') return 'none';
     var U = G.ui.panel, i;
-    for (i = 0; i < STOPS.length; i++) {
-      var s = STOPS[i], lx = labelX(i), ly = s.y + (s.ry || 8) + 6;
-      var onMark = Math.abs(gx - s.x) <= 10 && Math.abs(gy - s.y) <= 11;
-      var onName = gx >= lx - 4 && gx < lx + nameW[i] + 4 && gy >= ly - 2 && gy < ly + 11;
-      if (onMark || onName) {
-        if (i !== sel) { sel = i; describe(); return 'none'; }
-        return 'action';
-      }
-    }
     lay();
     var ux = U.ux(gx), uy = U.uy(gy);                                              // Phase 90: the card is in UI px
-    if (U.touch()) {
-      if (info.hint && U.inside(GO_B, ux, uy)) return 'action';
-      if (U.inside(SHUT_B, ux, uy)) return 'back';
+    if (U.on() && U.inside(CARD, ux, uy)) {
+      if (U.touch()) {
+        if (info.hint && U.inside(GO_B, ux, uy)) return 'action';
+        if (SHUT_B[2] && U.inside(SHUT_B, ux, uy)) return 'back';
+        return 'none';
+      }
+      var hx = U.left(CARD[0]), hy = CARD[1] + CARD[3] - U.PAD - U.KEY_H;
+      if (uy >= hy - 2 && uy < hy + U.KEY_H + 2) {
+        if (info.hint) { var w = U.hintW('SPACE', info.hint); if (ux >= hx && ux < hx + w) return 'action'; hx += w; }
+        if (ux >= hx && ux < hx + U.hintW('M', 'close')) return 'back';
+      }
       return 'none';
     }
-    var hx = U.left(CARD[0]), hy = CARD[1] + CARD[3] - U.PAD - U.KEY_H;
-    if (uy >= hy - 2 && uy < hy + U.KEY_H + 2) {
-      if (info.hint) { var w = U.hintW('SPACE', info.hint); if (ux >= hx && ux < hx + w) return 'action'; hx += w; }
-      if (ux >= hx && ux < hx + U.hintW('M', 'close')) return 'back';
+    var best = -1, bd = 1e9, reach = U.touch() ? STOP_CSS / U.layer.gameCss : 0;
+    for (i = 0; i < STOPS.length; i++) {
+      var s = STOPS[i], lx = labelX(i), ly = s.y + (s.ry || 8) + 6;
+      var dm = Math.max(0, Math.abs(gx - s.x) - 10, Math.abs(gy - s.y) - 11) + 0.01 * Math.hypot(gx - s.x, gy - s.y);
+      var dn = Math.max(0, lx - 4 - gx, gx - (lx + nameW[i] + 4), ly - 2 - gy, gy - (ly + 11));
+      var d = Math.min(dm, dn);
+      if (d <= reach && d < bd) { bd = d; best = i; }
+    }
+    if (best >= 0) {
+      if (best !== sel) { sel = best; describe(); return 'none'; }
+      return 'action';
+    }
+    if (!U.on()) {
+      var hx2 = U.left(CARD[0]), hy2 = CARD[1] + CARD[3] - U.PAD - U.KEY_H;
+      if (gy >= hy2 - 2 && gy < hy2 + U.KEY_H + 2) {
+        if (info.hint) { var w2 = U.hintW('SPACE', info.hint); if (gx >= hx2 && gx < hx2 + w2) return 'action'; hx2 += w2; }
+        if (gx >= hx2 && gx < hx2 + U.hintW('M', 'close')) return 'back';
+      }
     }
     return 'none';
   }
+  // Phase 147 (tools/touch.js): the stops as UI-px rects, the card and its buttons, and the
+  // stops the card hides (none should be).
+  function probe() {
+    lay();
+    var hid = [];
+    for (var i = 0; i < SR_N; i++) if (G.ui.panel.on() && meets(SR[i], CARD[0], CARD[1], CARD[2], CARD[3])) hid.push(STOPS[i].id);
+    return { sel: STOPS[sel].id, card: CARD.slice(), go: info.hint ? GO_B.slice() : null, shut: SHUT_B[2] ? SHUT_B.slice() : null, escFree: escFree, hidden: hid,
+      stops: STOPS.map(function (s, k) { return { id: s.id, x: G.ui.panel.ux(s.x), y: G.ui.panel.uy(s.y), r: SR_N ? SR[k].slice() : null }; }) };
+  }
 
   return {
-    native: true, CARD: CARD, tap: tap,
+    native: true, CARD: CARD, tap: tap, probe: probe,
     // The on-screen ESC key keeps off what is open (8.4 #38): the chart's panel.
-    rects: function () { lay(); return G.ui.panel.on() ? CARD_RECTS : MAP_RECTS; },
+    rects: function () { lay(); return G.ui.panel.on() ? RECTS : MAP_RECTS; },
     open: open, update: update, draw: draw, STOPS: STOPS, verdict: verdict, stocked: stocked,
     // dbg: travel to a stop id through the same path as the menu (fade included).
     travel: function (id) {

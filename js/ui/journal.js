@@ -49,7 +49,7 @@ G.ui.journal = (function () {
       RP[0] = narrow ? bx : bx + lw + 8; RP[1] = by; RP[2] = rw; RP[3] = bh;
       LP[0] = bx; LP[1] = by; LP[2] = lw; LP[3] = bh;
       GX = RP[0] + U.PAD; GY = by + 38;
-      ROWS = Math.max(2, Math.floor((bh - 38 - 34) / (CH + GAP)));
+      ROWS = Math.max(1, Math.floor((bh - 38 - 34) / (CH + GAP))); // Phase 147: one row on a short screen rather than tiles under the hints
       NOTES_W = lw - 2 * U.PAD - 2; WHERE_W = NOTES_W - 10;
       NOTES_MAX = Math.max(3, Math.floor((bh - (U.TAB + U.PAD + PLATE_H + 6 + 3 * U.ROW + 4) - U.PAD - (U.touch() ? 0 : U.KEY_H)) / F.LINE_H));
     }
@@ -502,6 +502,8 @@ G.ui.journal = (function () {
     lastLate: function () { return lastLate; },
     stock: function () { stockState(); return { show: stockRow.show, ok: stockRow.ok, cls: stockRow.cls, text: stockRow.text }; }, // Phase 85
     stockOne: stockOne,
+    // Phase 147 (tools/touch.js): the grid's tiles shown now (UI px) and the hint row's top.
+    probe: function () { lay(); var t = [], end = Math.min(list.length, (top + ROWS) * COLS); for (var i = top * COLS; i < end; i++) { var c = i - top * COLS; t.push([i, GX + (c % COLS) * (CW + GAP), GY + Math.floor(c / COLS) * (CH + GAP), CW, CH]); } return { tiles: t, sel: sel, hintY: RP[1] + RP[3] - G.ui.panel.PAD - G.ui.panel.KEY_H, rects: (narrow ? J_ONE : J_RECTS).map(function (r) { return r.slice(); }) }; },
     state: function () { return { narrow: narrow, reading: reading, cols: COLS, rows: ROWS, loc: locs[locIdx], family: FAMILIES[famIdx], list: list.slice(), sel: sel, focus: focus, heavyNote: heavyNote, count: title.count, entry: entry.map(function (e) { return e.s; }), best: page.best, bestAt: page.bestAt, parts: page.parts.slice() }; }
   };
 })();

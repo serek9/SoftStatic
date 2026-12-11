@@ -29,7 +29,7 @@ G.ui.panel = (function () {
     var on = !o.compact && (o.touch || o.large), k = 1;
     if (on) {
       k = o.touch ? Math.ceil(CAPS_CSS / 7 * o.dpr) : Math.round(1.5 * o.gameCss * o.dpr);
-      if (o.touch && o.large) k++;
+      if (o.touch && o.large && o.vw / ((k + 1) / o.dpr) >= 320 && o.vh / ((k + 1) / o.dpr) >= 180) k++; // Phase 147: larger only where the menus still fit (320 × 180 UI px)
       k = Math.max(k, 1);
     }
     var css = on ? k / o.dpr : o.gameCss;
