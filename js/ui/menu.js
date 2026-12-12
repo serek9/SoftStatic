@@ -227,7 +227,9 @@ G.ui.menu = (function () {
       if (lv !== G.ui.panel.ver()) { layoutPause(); scrollTo(); }
       if (inp.pressed('back') && page !== 'menu' && !solo) { var from = page === 'settings' ? 'Settings' : 'Save tape'; G.audio.engine.play('uiMove'); goPage('menu', from); return true; }
       if (inp.pressed('pause') || inp.pressed('back')) { pause.close(); return false; }
-      var dv = axis('up', 'down'); if (dv) stepSel(dv);
+      var dv = axis('up', 'down');
+      if (dv && G.core.input.dragged()) { for (var j = sel + dv; j >= 0 && j < ITEMS.length; j += dv) if (!head(ITEMS[j])) { sel = j; break; } } // Phase 147: a dragging finger stops at the ends
+      else if (dv) stepSel(dv);
       if (sel !== was) { scrollTo(); G.audio.engine.play('uiMove'); }
       var lr = axis('left', 'right');
       if (SLIDER[ITEMS[sel]] && lr) volume(lr, SLIDER[ITEMS[sel]]);
@@ -304,7 +306,9 @@ G.ui.menu = (function () {
         if (head(ITEMS[i])) { // Phase 132: a quiet heading with a rule after it
           var hw = F.measure(ITEMS[i].slice(1));
           F.drawText(ctx, ITEMS[i].slice(1), U.left(X) + 2, y, 'fog_mid');
-          ctx.fillStyle = P.fog_dark; ctx.fillRect(U.left(X) + hw + 6, y + 3, W - 2 * U.PAD - hw - 8, 1);
+          ctx.fillStyle = P.fog_dark; ctx.fillRect(U.left(X) + hw + 6, y + 3, W - 2 * U.PAD - hw - 20, 1);
+          if (k === 0 && TOP > 0) F.drawText(ctx, '^', X + W - U.PAD - 6, y, 'fog_mid'); // Phase 147: the marks on a heading row too
+          if (k === SHOW - 1 && TOP + SHOW < ITEMS.length) F.drawText(ctx, 'v', X + W - U.PAD - 6, y, 'fog_mid');
           continue;
         }
         if (on) U.row(ctx, X + 3, y, W - 6, RH, true);
@@ -356,6 +360,8 @@ G.ui.menu = (function () {
     native: function () { return !!(cur && cur.native); },
     current: function () { return curName; },
     exportSave: exportSave, importSave: importSave, rect: function () { if (lv !== G.ui.panel.ver()) layoutPause(); return PRECT; },
+    // Phase 147 (tools/touch.js): the list's page, chosen row, first shown row and rows shown, and its bounds and row height (UI px).
+    probe: function () { if (lv !== G.ui.panel.ver()) layoutPause(); return { page: page, sel: sel, item: ITEMS[sel], top: TOP, show: SHOW, n: ITEMS.length, rect: PRECT.slice(), rh: RH, y0: G.ui.panel.top(PRECT[1]) - 2 - ((RH - G.ui.panel.ROW) >> 1) }; },
     lastExport: function () { return lastExport; }, items: function () { if (!ITEMS.length) buildItems(); return ITEMS.slice(); },
     reminded: function () { return reminded; }, remindDue: remindDue, // Phase 91.2
     message: function () { return msg; },

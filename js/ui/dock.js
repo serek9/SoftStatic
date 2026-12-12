@@ -100,7 +100,7 @@ G.ui.dock = (function () {
   // The shut panel's hint ("W the pier"), centred over the picture a little under the top.
   function hintRect() {
     var U = G.ui.panel, p = U.pic(), lab = G.core.device && G.core.device.touch && G.core.device.touch() ? 'TAP' : 'W', w = U.hintW(lab, where === 'stream' ? 'the stream' : 'the pier');
-    HINT_R[0] = p[0] + ((p[2] - w) >> 1); HINT_R[1] = p[1] + 66; HINT_R[2] = w; HINT_R[3] = U.KEY_H;
+    HINT_R[0] = p[0] + ((p[2] - w) >> 1); HINT_R[1] = p[1] + 66 + (G.ui.milestones && G.ui.milestones.lineOn() ? U.KEY_H + 10 : 0); HINT_R[2] = w; HINT_R[3] = U.KEY_H; // Phase 147: under a milestone's line, not over it
     return lab;
   }
 

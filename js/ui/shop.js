@@ -197,7 +197,7 @@ G.ui.shop = (function () {
   var R_NONE = [], R_BOX = [BOX_R], R_CHOICE = [BOX_R, CH_R], R_ITEMS = [LIST_R, ITEM_R];
   // Phase 90: on the UI layer the box, the choice and the item window are laid out on the
   // picture there (a PC at the normal text size keeps the numbers above); rows grow for a thumb.
-  var lv = -1, CH_ROW = 22;
+  var lv = -1, CH_ROW = 22, FOOT = 16;
   function lay() {
     var U = G.ui.panel;
     if (lv === U.ver()) return;
@@ -206,12 +206,26 @@ G.ui.shop = (function () {
       var p = U.pic(), rh = Math.max(16, U.rowH());
       BOX.w = p[2] - 32; BOX.x = p[0] + 16; BOX.h = 62; BOX.y = p[1] + p[3] - 8 - BOX.h;
       CH_ROW = Math.max(22, U.rowH() + 2); CH.w = 128; CH.h = 26 + 3 * CH_ROW - 20; CH.x = BOX.x + BOX.w - CH.w; CH.y = BOX.y - U.TAB - 8 - CH.h + 14;
-      LIST.w = 240; LIST.x = p[0] + p[2] - 8 - LIST.w; LIST.y = p[1] + 8; LIST.rowH = rh;
-      LIST.rows = Math.max(3, Math.min(6, Math.floor((p[3] - 16 - 98 - 6 - (U.TAB + U.PAD + 16)) / rh)));
-      LIST.h = U.TAB + U.PAD + LIST.rows * rh + 16; ITEM.x = LIST.x; ITEM.w = 240; ITEM.y = LIST.y + LIST.h + 6; ITEM.h = 98;
+      // Phase 147 (PLAN_UX.md round 7): the list's foot (it pages, or turns the shelf) is a
+      // thumb's height on a phone; on a screen too short for the list over the item (a
+      // foldable's cover, large text) the item stands beside the list, both on the screen.
+      FOOT = U.touch() ? Math.max(16, U.fromCss(26)) : 16;
+      var VH = U.VH(), VW = U.VW(), insL = U.layer.insL, insR = U.layer.insR;
+      LIST.w = 240; LIST.x = Math.min(p[0] + p[2] - 8, VW - insR - 4) - LIST.w; LIST.y = p[1] + 8; LIST.rowH = rh;
+      var fixed = U.TAB + U.PAD + FOOT, stacked = Math.floor((Math.min(p[3], VH - p[1]) - 16 - 98 - 6 - fixed) / rh);
+      ITEM.h = 98;
+      if (stacked >= 3) {
+        LIST.rows = Math.min(6, stacked); ITEM.x = LIST.x; ITEM.w = 240;
+        LIST.h = fixed + LIST.rows * rh; ITEM.y = LIST.y + LIST.h + 6;
+      } else {
+        LIST.y = Math.max(4, p[1] + 4); LIST.rows = Math.max(2, Math.min(6, Math.floor((VH - LIST.y - 4 - fixed) / rh)));
+        LIST.h = fixed + LIST.rows * rh;
+        ITEM.w = Math.min(240, LIST.x - 6 - (insL + 4)); ITEM.x = LIST.x - 6 - ITEM.w; ITEM.y = LIST.y;
+        if (ITEM.w < 180) { ITEM.w = 240; ITEM.x = LIST.x; LIST.rows = Math.max(1, Math.min(2, Math.floor((VH - LIST.y - 8 - ITEM.h - fixed) / rh))); LIST.h = fixed + LIST.rows * rh; ITEM.y = LIST.y + LIST.h + 4; }
+      }
     } else {
       BOX.x = 24; BOX.y = 290; BOX.w = 592; BOX.h = 62; CH.x = 488; CH.y = 196; CH.w = 128; CH.h = 88; CH_ROW = 22;
-      LIST.x = 392; LIST.y = 8; LIST.w = 240; LIST.h = 140; LIST.rowH = 16; LIST.rows = 6; ITEM.x = 392; ITEM.y = 154; ITEM.w = 240; ITEM.h = 98;
+      FOOT = 16; LIST.x = 392; LIST.y = 8; LIST.w = 240; LIST.h = 140; LIST.rowH = 16; LIST.rows = 6; ITEM.x = 392; ITEM.y = 154; ITEM.w = 240; ITEM.h = 98;
     }
     BOX_R[0] = BOX.x; BOX_R[1] = BOX.y - 13; BOX_R[2] = BOX.w; BOX_R[3] = BOX.h + 13;
     CH_R[0] = CH.x; CH_R[1] = CH.y - 13; CH_R[2] = CH.w; CH_R[3] = CH.h - 1;
@@ -571,7 +585,7 @@ G.ui.shop = (function () {
       return 'none';
     }
     if (open === 'items') {
-      var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + 2, list.length - rows));
+      var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + (rows > 2 ? 2 : 1), list.length - rows));
       for (i = top; i < list.length && i < top + rows; i++) {
         var ry = U.top(LIST.y) + (i - top) * LIST.rowH;
         if (gx >= LIST.x && gx < LIST.x + LIST.w && gy >= ry - 1 && gy < ry - 1 + LIST.rowH) {
@@ -579,7 +593,7 @@ G.ui.shop = (function () {
           return 'action';
         }
       }
-      if (list.length > rows && gx >= LIST.x && gx < LIST.x + LIST.w && gy >= LIST.y + LIST.h - 16 && gy < LIST.y + LIST.h) { // Phase 69: the foot of the list pages it (left half up, right half down)
+      if (list.length > rows && gx >= LIST.x && gx < LIST.x + LIST.w && gy >= LIST.y + LIST.h - FOOT && gy < LIST.y + LIST.h) { // Phase 69: the foot of the list pages it (left half up, right half down)
         if (from === 'rusty') showTab(gx < LIST.x + (LIST.w >> 1) ? -1 : 1); else pageBy(gx < LIST.x + (LIST.w >> 1) ? -1 : 1); return 'none';
       }
       var hx = U.left(ITEM.x), hy = ITEM.y + ITEM.h - U.PAD - U.KEY_H;
@@ -634,7 +648,7 @@ G.ui.shop = (function () {
       if (save.coins !== lastCoins) { lastCoins = save.coins; txt.coins = '' + save.coins; }
       U.frame(ctx, x, y, LIST.w, LIST.h, from === 'rusty' ? TABS[tab].n : (TITLES[from] || 'BUY'), '  ' + txt.coins, 'bone'); // room for the coin
       ctx.drawImage(coin, U.asideX(x, LIST.w, '  ' + txt.coins), y + 4);
-      var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + 2, list.length - rows)); // Phase 43: the list scrolls
+      var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + (rows > 2 ? 2 : 1), list.length - rows)); // Phase 43: the list scrolls
       if (top < 0) top = 0;
       ctx.imageSmoothingEnabled = false;
       for (i = top; i < list.length && i < top + rows; i++) {
@@ -661,7 +675,8 @@ G.ui.shop = (function () {
       if (list.length > rows && from !== 'rusty') { // Phase 69: where in the list, and the keys that page it
         if (txt.posSel !== sel || txt.posLen !== list.length) { txt.posSel = sel; txt.posLen = list.length; txt.pos = (sel + 1) + '/' + list.length; }
         F.drawText(ctx, txt.pos, x + LIST.w - U.PAD - F.measure(txt.pos), y + LIST.h - 13, 'fog_mid');
-        F.drawText(ctx, 'A/D page', x + U.PAD + 2, y + LIST.h - 13, 'fog_mid');
+        if (G.core.device.touch()) { F.drawText(ctx, '< page', x + U.PAD + 2, y + LIST.h - 13, 'fog_mid'); F.drawText(ctx, '>', x + (LIST.w >> 1) + 14, y + LIST.h - 13, 'fog_mid'); } // Phase 147: the foot's halves, tapped
+        else F.drawText(ctx, 'A/D page', x + U.PAD + 2, y + LIST.h - 13, 'fog_mid');
       }
       x = ITEM.x; y = ITEM.y;
       U.frame(ctx, x, y, ITEM.w, ITEM.h, txt.name[0] || '', txt.price, 'signal_amber');
@@ -683,6 +698,9 @@ G.ui.shop = (function () {
     // Phase 58: a text box or window is open over the room (the touch pad hides), and the word
     // on the touch action button for what he faces.
     busy: function () { return open !== ''; }, tap: tap,
+    scrolls: function () { return open === 'items'; }, // Phase 147: a finger drags the item list
+    // Phase 147 (tools/touch.js): the list's and the item's bounds, its rows and foot, in UI px.
+    probe: function () { lay(); var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + (rows > 2 ? 2 : 1), list.length - rows)); return { open: open, list: LIST_R.slice(), item: ITEM_R.slice(), rows: rows, rowH: LIST.rowH, top: Math.max(0, top), sel: sel, n: list.length, foot: FOOT, rowY0: G.ui.panel.top(LIST.y) - 1, tab: tab }; },
     rects: function () { lay(); return open === 'box' ? R_BOX : open === 'choice' ? R_CHOICE : open === 'items' ? R_ITEMS : R_NONE; },
     word: function () { return open !== '' || !walk ? '' : faced === 'rusty' ? 'TALK' : SHELF_ITEMS[faced] ? 'LOOK' : faced === 'guitar' ? 'PLAY' : REMARKS[faced] ? 'LOOK' : ''; },
     // Tests: choose an item (shelf r, item c) in the window, as if the cursor were on it, and buy.
