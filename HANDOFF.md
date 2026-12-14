@@ -19,11 +19,19 @@ Saves live in each browser (localStorage `softstatic_save_v1`, format `SS1.<base
 
 Pause → **Save tape** → **Google cloud** signs in with Google and keeps saves in the player's own Google Drive, in a hidden folder only this game can see (it never sees the rest of the Drive). There: **Save new tape** (up to 9), each tape's page (**Load**, **Overwrite**, **Delete**), **Auto sync** (keeps an *Autosave* tape up to date, at most every 2 minutes), **Refresh** and **Sign out**. Loading a tape on another device is how a save moves without copying strings.
 
-It needs a Google OAuth client id, made once:
-1. In the Google Cloud console (console.cloud.google.com) make a project, and under **APIs & Services → Library** enable the **Google Drive API**.
-2. **OAuth consent screen**: External; add the scope `.../auth/drive.appdata`; while the app is in *Testing*, add each Google account that may sign in as a test user (or publish it).
-3. **Credentials → Create credentials → OAuth client ID → Web application.** Add every address the game is played from (exactly, with the trailing `/`), both as an *Authorized JavaScript origin* (without the path) and an *Authorized redirect URI*, e.g. `http://localhost:5517` and `http://localhost:5517/`, or `https://<user>.github.io` and `https://<user>.github.io/SoftStatic/`. Google refuses `http://` on anything but `localhost`, so play on `http://localhost:5517/`, not `127.0.0.1`, and a phone needs the game on https (GitHub Pages works).
-4. Put the client id (it is not a secret) in `index.html`: `<meta name="google-client-id" content="1234-abc.apps.googleusercontent.com">`. To try one without editing the page: `?debug`, then `dbg.cloud.client('…')` in the console.
+It needs a Google OAuth client id, made once in the Google Cloud console (console.cloud.google.com), signed in with the Google account that will own it. The game is published at **https://serek9.github.io/SoftStatic/** (`.github/workflows/static.yml` deploys `main`).
+1. **Project:** make one (e.g. "SoftStatic").
+2. **APIs & Services → Library:** enable the **Google Drive API**.
+3. **Google Auth Platform → Branding** (the OAuth consent screen): app name SoftStatic, a support email, and under *Authorized domains* `serek9.github.io`. **Audience:** External. **Data access:** add the scope `https://www.googleapis.com/auth/drive.appdata` (non-sensitive: the app's own hidden folder).
+4. **Audience → Publish app** (In production), so any Google account can sign in. While it stays in *Testing*, only the accounts listed there as test users can.
+5. **Clients → Create client → Web application**, with:
+   - *Authorized JavaScript origins:* `https://serek9.github.io` and, to try it at home, `http://localhost:5517`
+   - *Authorized redirect URIs:* `https://serek9.github.io/SoftStatic/` and `http://localhost:5517/`
+   
+   (exactly so: the trailing `/`, no `index.html`. Google takes `http://` only for `localhost`, so at home open `http://localhost:5517/`, not `127.0.0.1`.)
+6. Copy the **Client ID** (`…apps.googleusercontent.com`; it is not a secret) into `index.html`: `<meta name="google-client-id" content="…">`, commit and push to `main`. Pages redeploys in a minute or two; a phone that has the game on its home screen picks it up on the next open (the game says *Updated.*).
+
+To try a client id without editing the page: open the game with `?debug`, then `dbg.cloud.client('…')` in the console. `<meta name="google-redirect-uri">` holds the published address, so `/softstatic/` and `/SoftStatic/index.html` come back to the one registered address.
 
 Sign-in lasts an hour (Google gives a page no longer token); after that the page says *Sign in again*. `dbg.cloud()` shows the state.
 

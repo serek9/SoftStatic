@@ -22,7 +22,7 @@ function memStore(init) {
 
 // A page load: save.js then cloud.js, with this address and this browser's storage.
 function page(opts) {
-  const loc = { origin: 'http://localhost:5517', pathname: '/', search: opts.search || '', hash: opts.hash || '', assigned: '', replaced: '' };
+  const loc = { origin: opts.origin || 'http://localhost:5517', pathname: opts.path || '/', search: opts.search || '', hash: opts.hash || '', assigned: '', replaced: '' };
   loc.assign = u => { loc.assigned = u; };
   loc.replace = u => { loc.replaced = u; };
   const hist = { url: '', replaceState: (a, b, u) => { hist.url = u; loc.hash = ''; } };
@@ -30,6 +30,7 @@ function page(opts) {
   const ctx = vm.createContext({
     TextEncoder, TextDecoder, btoa, atob, URL, crypto: require('crypto').webcrypto,
     localStorage: opts.store, location: loc, history: hist,
+    document: opts.meta ? { addEventListener: () => {}, querySelector: q => { const k = /name="([^"]+)"/.exec(q)[1]; return k in opts.meta ? { getAttribute: () => opts.meta[k] } : null; } } : undefined,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }
   });
   for (const f of ['js/core/rng.js', 'js/core/save.js', 'js/core/cloud.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
@@ -55,6 +56,13 @@ function page(opts) {
     'client id, token flow, and the bare page address to come back to (' + a.searchParams.get('redirect_uri') + ')');
   check(a.searchParams.get('scope') === 'https://www.googleapis.com/auth/drive.appdata', 'only the app\'s own Drive folder is asked for (drive.appdata)');
   check(/^[0-9a-f]{32}$/.test(pend.state || '') && a.searchParams.get('state') === pend.state && pend.search === '?debug&seed=3', 'a random state is sent and kept, with the page\'s query');
+
+  // ---- the address on GitHub Pages ---------------------------------------------------------
+  const GH = 'https://serek9.github.io', M = { 'google-client-id': CLIENT, 'google-redirect-uri': GH + '/SoftStatic/' };
+  const back = (path, meta) => { const g = page({ store: memStore(), origin: GH, path, meta }); g.C.signIn(); return new URL(g.loc.assigned).searchParams.get('redirect_uri'); };
+  check(back('/SoftStatic/', M) === GH + '/SoftStatic/' && back('/SoftStatic/index.html', M) === GH + '/SoftStatic/' && back('/softstatic/', M) === GH + '/SoftStatic/',
+    'GitHub Pages: /SoftStatic/, /SoftStatic/index.html and /softstatic/ all come back to the one registered address');
+  check(back('/', M) === GH + '/' && page({ store: memStore(), meta: M }).C.configured(), 'another address on the site keeps its own; the meta\'s client id is read');
 
   // ---- forged and refused answers ------------------------------------------------------------
   const s2 = memStore({ softstatic_cloud_client: JSON.stringify(CLIENT), softstatic_cloud_pending: JSON.stringify({ state: 'aaaa', search: '' }) });

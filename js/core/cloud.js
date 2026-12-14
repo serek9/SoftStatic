@@ -36,15 +36,25 @@ G.core.cloud = (function () {
   function clientId() {
     var o = read(CLIENT);
     if (typeof o === 'string' && o) return o;
-    if (typeof document === 'undefined') return '';
-    var m = document.querySelector('meta[name="google-client-id"]');
+    return meta('google-client-id');
+  }
+  function meta(name) {
+    if (typeof document === 'undefined' || !document.querySelector) return '';
+    var m = document.querySelector('meta[name="' + name + '"]');
     return (m && m.getAttribute('content') || '').trim();
   }
   function configured() { return !!clientId(); }
   function signedIn() { return !!acct.token && acct.exp > now() + 30000; }
   // The account was signed in once on this browser, and its hour has run out.
   function expired() { return !!acct.email && !signedIn(); }
-  function redirectUri() { return location.origin + location.pathname; }
+  // Where Google sends the player back: one address registered with the client id, exactly. The
+  // page's folder (a trailing index.html dropped); and where the page is the address in
+  // <meta name="google-redirect-uri"> but typed in another case (GitHub Pages serves
+  // /softstatic/ as /SoftStatic/), that address as written, so one registration covers both.
+  function redirectUri() {
+    var own = location.origin + location.pathname.replace(/index\.html$/i, ''), fixed = meta('google-redirect-uri');
+    return fixed && fixed.toLowerCase() === own.toLowerCase() ? fixed : own;
+  }
 
   function rand() {
     var a = new Uint8Array(16), s = '';
