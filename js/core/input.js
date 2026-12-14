@@ -169,6 +169,13 @@ G.core.input = (function () {
     return LAY;
   }
 
+  // Phase 148: the span (UI px) a room's bottom line can take while walking on a phone: between
+  // the four-way pad's right and the action button's left. out = [x0, x1].
+  function roomSpan(out) {
+    var Pn = G.ui.panel, ps = Pn.fromCss(ROOM_CSS, 20), ad = Pn.fromCss(ACT_CSS, 28);
+    out[0] = Pn.layer.insL + EDGE + 3 * ps + GAP; out[1] = Pn.VW() - Pn.layer.insR - EDGE - ad - GAP;
+    return out;
+  }
   function inRect(r, x, y, slack) { return r.on && x >= r.x - slack && x < r.x + r.w + slack && y >= r.y - slack && y < r.y + r.h + slack; }
   function inRound(r, x, y) { var h = r.w / 2 + 3, dx = x - r.x - r.w / 2, dy = y - r.y - r.h / 2; return r.on && dx * dx + dy * dy <= h * h; }
 
@@ -250,7 +257,7 @@ G.core.input = (function () {
   // presses down or up once (the list scrolls under the finger, as on a phone), and a touch
   // that moved past DRAG_SLOP chooses nothing when it lifts. Lists only (dragOK); the chart and
   // the rooms' boxes keep a plain tap. The on-screen keys (ESC) still act at once.
-  var DRAG_SLOP = 10, DRAG_ROW = 28, mt = { id: -1, gx: 0, gy: 0, y0: 0, drag: false, steps: 0, scroll: false };
+  var DRAG_SLOP = 10, DRAG_ROW = 28, WHEEL_ROW = 40, mt = { id: -1, gx: 0, gy: 0, y0: 0, drag: false, steps: 0, scroll: false };
   function dragOK() {
     var U = G.ui || {}, cur = U.menu && U.menu.current(), sc = G.core.state.sceneName && G.core.state.sceneName();
     if (cur) return cur === 'pause' || cur === 'milestones' || cur === 'controls' || cur === 'journal';
@@ -267,11 +274,10 @@ G.core.input = (function () {
     var want = dy < 0 ? Math.floor(-dy / DRAG_ROW) : -Math.floor(dy / DRAG_ROW);    // the finger up a row: the list down a row
     while (mt.steps !== want) {
       var d = want > mt.steps ? 1 : -1;
-      press('drag' + id, d > 0 ? 'down' : 'up'); release('drag' + id); dragStep = true;
-      mt.steps += d; drags++;
+      dragQ += d; mt.steps += d; drags++;
     }
   }
-  var drags = 0, dragStep = false;
+  var drags = 0, dragStep = false, dragQ = 0; // Phase 148: rows still to scroll, one a step (several in one event would be one press)
   function touchDown(id, gx, gy) {
     touched = true;
     if (mt.id < 0 && liftTap() && !hit(gx, gy)) {
@@ -328,8 +334,26 @@ G.core.input = (function () {
     canvas.addEventListener('mousedown', function (e) {
       if (e.button !== 0) return;
       gamePt(canvas, e.clientX, e.clientY, pt);
-      press('mouse0', (mouseNear || touched || G.core.device.touch()) && hit(pt[0], pt[1]) || (setupTap(pt[0], pt[1]) || (dogTap(pt[0], pt[1]) ? 'down' : (cardTap(pt[0], pt[1]), 'action')))); // a shown button, the setup panel, the dog, else the cast (or the card's key)
+      // a shown button, the setup panel, the card's key, an open menu's row or button (Phase 148:
+      // the mouse picks rows as a finger does), the dog, else the cast
+      var gx = pt[0], gy = pt[1], b = (mouseNear || touched || G.core.device.touch()) && hit(gx, gy);
+      if (!b) b = setupTap(gx, gy);
+      if (!b && cardTap(gx, gy)) b = 'action';
+      if (!b) b = overlayTap(gx, gy);
+      press('mouse0', b || (dogTap(gx, gy) ? 'down' : 'action'));
     });
+    // Phase 148: the wheel scrolls a list (each notch a row) as a dragging finger does.
+    var wheelAcc = 0;
+    canvas.addEventListener('wheel', function (e) {
+      if (!dragOK()) { wheelAcc = 0; return; }
+      e.preventDefault();
+      wheelAcc += e.deltaY * (e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 200 : 1));
+      while (Math.abs(wheelAcc) >= WHEEL_ROW) {
+        var d = wheelAcc > 0 ? 1 : -1;
+        dragQ += d; drags++;
+        wheelAcc -= d * WHEEL_ROW;
+      }
+    }, { passive: false });
     canvas.addEventListener('mousemove', function (e) {
       gamePt(canvas, e.clientX, e.clientY, pt); mouseNear = pt[1] >= 300 && pt[0] >= 420;
       if (G.ui && G.ui.panel) G.ui.panel.pointer(G.ui.panel.ux(pt[0]), G.ui.panel.uy(pt[1])); // 90.5: hover
@@ -399,6 +423,8 @@ G.core.input = (function () {
       a.pressed = false;
       a.released = false;
     }
+    if (dragQ && !dragOK()) dragQ = 0;                                                // the list closed: nothing left over reaches the boat
+    if (dragQ) { var dq = dragQ > 0 ? 1 : -1; press('dragq', dq > 0 ? 'down' : 'up'); release('dragq'); dragStep = true; dragQ -= dq; } // the next row of a drag or the wheel, for the next step
   }
 
   return {
@@ -415,7 +441,7 @@ G.core.input = (function () {
     showButtons: function () { return touched || mouseNear || !!(G.core.device && G.core.device.touch()); },
     // Tests: a touch at game pixel (gx, gy), down or up (id tells touches apart).
     touch: function (id, gx, gy, isDown) { touched = true; if (isDown) touchDown(id, gx, gy); else touchUp(id); },
-    drags: function () { return drags; }, dragged: function () { return dragStep; }, // Phase 147: the up/down presses a dragging finger made
+    roomSpan: roomSpan, drags: function () { return drags; }, dragged: function () { return dragStep; }, // Phase 147: the up/down presses a dragging finger made
     woke: function () { return wakeT >= 0 && mt.id < 0; }, // 90.4: the first touch has woken the page (Phase 147: once it lifts, if a menu waits for that)
     // True when any action is held or was pressed this step (the HUD's idle fade, P1-7).
     any: function () { for (var k in acts) if (acts[k].held || acts[k].pressed) return true; return false; },

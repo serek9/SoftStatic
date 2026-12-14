@@ -177,3 +177,25 @@ Every menu opened by script on eleven emulated screens in headless Chromium (iPh
 - **Drag to scroll:** in a menu a touch acts when it lifts, so a finger can drag the MENU, SETTINGS, milestones, controls, journal, tackle panel and shop list a row at a time (a touch that moved chooses nothing); the MENU stops at its ends instead of wrapping. The ^/v marks show on heading rows too.
 - **Fitting:** the shop's item panel stands beside the list (or under a one- or two-row list) when the two do not fit one over the other, and its foot is a thumb's height reading `< page >`; Large text on a phone only grows where the menus still fit (320 × 180 UI px); the journal shows fewer tile rows rather than tiles under its hints; the ESC key keeps off the milestones page; the pier's hint steps under a milestone's line.
 - **The check:** `node tools/touch.js` taps every stop, every MENU and SETTINGS row (dragging to the ones out of view), the milestones, controls, journal, tackle panel and shop list on all eleven screens, and checks each panel is on the screen, clear of the ESC key, with rows of 26 CSS px or more.
+
+---
+
+# Round 8, Phase 148
+
+## 13. Audit (2026-12-14, the user's screenshots from a phone after Phase 147: "letters flying out of the menus; the shop's list is still hard to move through")
+The user's two screenshots (Brave on Android, about 762 × 371 CSS px): in Rusty's BUY/TALK/LEAVE box the LEAVE row is drawn half under the box's bottom rim; in the GEAR shelf the Snow Machine's state is cut to one line ("The ice opens once you have been out to"). A new check, `tools/fit.js`, watches one frame of every menu on twelve screens (PC normal, Large text and small window; eight phones and a tablet) and lists every run of text that starts inside a panel and leaves it, and every shop item whose words are cut.
+
+**The findings:**
+- **Rusty's choice box** was shorter than its three rows on every phone (its height did not follow the taller rows), so LEAVE fell out of it.
+- **The shop's item panel** showed one line of an item's state: longer ones (why the ice is shut, why a rod is locked) were cut.
+- **The shop's list** showed 3 rows on most phones (the item panel stacked under it), so a shelf of 46 rows was a long walk; a drag moved the chosen row, not the list, and the list jumped when the last row shown was tapped (so a second tap bought the next item); at Rusty's, a shelf shorter than the list (GEAR, one row) could not be turned by its foot at all; the shelf marks were tiny.
+- **The cabin's line** while walking lay under the WALK button on small phones.
+- **The controls page** with Large text on a PC ran its second column out of the panel; **the journal's page** on the foldable drew its last note line over the rim, and notes past the page were dropped without a sign.
+- **The PC:** a click in a menu never chose a row (it pressed Space on whatever was chosen), and the wheel did nothing.
+
+### Phase 148: Every letter in its panel, a list that moves under the finger
+- Rusty's choice box holds its three rows (each row a band with its word centred); the item panel has two lines for an item's state, and beside the list up to six of description (a five-pack's title shortens to `Crankbait x5` where it must).
+- The shop: where there is room the item panel stands beside the list and the list runs the screen's height (10 rows on a 762 × 371 phone, 9 on an iPhone SE, was 3); a drag or the wheel scrolls the list and keeps the choice; a tap leaves the list still; a scrollbar shows where you are; the foot has < and > buttons at its ends that turn any shelf.
+- The cabin's line sits between the pad and the action button. The controls page stacks its two columns when they do not fit. The journal's notes stop at the rim and scroll (^ v marks; W/S, a drag, the wheel or a tap on the page's halves).
+- The PC: a click picks a menu row, a stop or a button as a finger does (a second click does it), and the wheel scrolls every list.
+- **The checks:** `node tools/fit.js` (no text out of its panel, no item cut, on 12 screens) and `node tools/touch.js` (now also the PC's mouse and wheel, the shop's drag, wheel, held view and shelf turning).

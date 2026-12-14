@@ -132,7 +132,7 @@ G.ui.cabin = (function () {
   function headOn() { return firstVisit || !!G.state.save.settings.hints; }
   var open = '', lines = [], tvMode = 0, tvT = 0, recordT = -1, chordN = 0, sayN = {};
   var env = { hour: 0, night: 0, grey: 0, rain: 0, fog: 0, flash: 0 };
-  var BOX = { x: 24, y: 296, w: 592, h: 56 }, HEAD = { x: 120, y: 316, w: 400, h: 40 };
+  var BOX = { x: 24, y: 296, w: 592, h: 56 }, HEAD = { x: 120, y: 316, w: 400, h: 40 }, SPAN = [0, 0];
   var R_BOX = [[BOX.x, BOX.y - 13, BOX.w, BOX.h + 13]], R_HEAD = [[HEAD.x, HEAD.y - 13, HEAD.w, HEAD.h]]; // 8.4 #38
   // Phase 90: on the UI layer the box and the heading sit at the picture's foot there.
   var uiv = -1;
@@ -140,7 +140,8 @@ G.ui.cabin = (function () {
     var U = G.ui.panel;
     if (uiv === U.ver()) return;
     uiv = U.ver();
-    if (U.on()) { var p = U.pic(); BOX.x = p[0] + 16; BOX.w = p[2] - 32; BOX.h = 56; BOX.y = p[1] + p[3] - 8 - BOX.h; HEAD.w = Math.min(400, p[2] - 16); HEAD.x = p[0] + ((p[2] - HEAD.w) >> 1); HEAD.h = 40; HEAD.y = p[1] + p[3] - 4 - HEAD.h; }
+    if (U.on()) { var p = U.pic(); BOX.x = p[0] + 16; BOX.w = p[2] - 32; BOX.h = 56; BOX.y = p[1] + p[3] - 8 - BOX.h; HEAD.w = Math.min(400, p[2] - 16); HEAD.x = p[0] + ((p[2] - HEAD.w) >> 1); HEAD.h = 40; HEAD.y = p[1] + p[3] - 4 - HEAD.h;
+      if (U.touch()) { var sp = G.core.input.roomSpan(SPAN), lo = Math.max(HEAD.x, sp[0]), hi = Math.min(HEAD.x + HEAD.w, sp[1]); if (hi - lo < HEAD.w) { HEAD.w = Math.max(160, hi - lo); HEAD.x = lo + ((hi - lo - HEAD.w) >> 1); } } } // Phase 148: clear of the pad and the action button
     else { BOX.x = 24; BOX.y = 296; BOX.w = 592; BOX.h = 56; HEAD.x = 120; HEAD.y = 316; HEAD.w = 400; HEAD.h = 40; }
     var b = R_BOX[0], h = R_HEAD[0];
     b[0] = BOX.x; b[1] = BOX.y - 13; b[2] = BOX.w; b[3] = BOX.h + 13; h[0] = HEAD.x; h[1] = HEAD.y - 13; h[2] = HEAD.w; h[3] = HEAD.h;
