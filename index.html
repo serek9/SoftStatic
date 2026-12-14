@@ -13,6 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SoftStatic">
 <meta name="theme-color" content="#000000">
+<!-- Phase 149: the OAuth client id for Google sign-in and cloud tapes (HANDOFF.md, "Google sign-in"). Empty: the game says it is not set up. -->
+<meta name="google-client-id" content="">
 <title>SoftStatic</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -42,6 +44,7 @@
 <script src="js/core/input.js"></script>
 <script src="js/core/device.js"></script>
 <script src="js/core/save.js"></script>
+<script src="js/core/cloud.js"></script>
 <script src="js/core/loop.js"></script>
 <!-- data -->
 <script src="data/loc_fog.js"></script>
@@ -163,6 +166,7 @@
   G.core.state.register('gallery', G.core.debug.gallery);
   G.core.state.change(q.has('gallery') ? 'gallery' : 'sailing');
   if (!q.has('seed') && !q.has('gallery') && !q.has('notitle')) G.ui.menu.open('title'); // Phase 130: the title, over the lake's first frame
+  G.core.cloud.start(); // Phase 149: back from Google's sign-in, say so
   G.core.device.fit(); // Phase 90: again, now the save's settings and the scene are known (the UI layer's size)
 
   // Phase 91.1: offline play through sw.js. Not on localhost or 127.0.0.1 unless ?sw (a PC on

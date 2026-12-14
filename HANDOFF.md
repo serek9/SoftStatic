@@ -15,6 +15,18 @@ How to pick the project up on another computer. **PLAN.md §8 is the authoritati
 
 Saves live in each browser (localStorage `softstatic_save_v1`, format `SS1.<base64>.<checksum>`) and do not travel with git. Only one tab plays a save at a time. In the game press P → **Export save** (copies the string, or shows it in a box to copy), and on the other machine P → **Import save** (between casts). Console equivalents: `G.core.save.exportString(G.state.save)` and `G.ui.menu.importSave(s)`.
 
+## Google sign-in (cloud tapes)
+
+Pause → **Save tape** → **Google cloud** signs in with Google and keeps saves in the player's own Google Drive, in a hidden folder only this game can see (it never sees the rest of the Drive). There: **Save new tape** (up to 9), each tape's page (**Load**, **Overwrite**, **Delete**), **Auto sync** (keeps an *Autosave* tape up to date, at most every 2 minutes), **Refresh** and **Sign out**. Loading a tape on another device is how a save moves without copying strings.
+
+It needs a Google OAuth client id, made once:
+1. In the Google Cloud console (console.cloud.google.com) make a project, and under **APIs & Services → Library** enable the **Google Drive API**.
+2. **OAuth consent screen**: External; add the scope `.../auth/drive.appdata`; while the app is in *Testing*, add each Google account that may sign in as a test user (or publish it).
+3. **Credentials → Create credentials → OAuth client ID → Web application.** Add every address the game is played from (exactly, with the trailing `/`), both as an *Authorized JavaScript origin* (without the path) and an *Authorized redirect URI*, e.g. `http://localhost:5517` and `http://localhost:5517/`, or `https://<user>.github.io` and `https://<user>.github.io/SoftStatic/`. Google refuses `http://` on anything but `localhost`, so play on `http://localhost:5517/`, not `127.0.0.1`, and a phone needs the game on https (GitHub Pages works).
+4. Put the client id (it is not a secret) in `index.html`: `<meta name="google-client-id" content="1234-abc.apps.googleusercontent.com">`. To try one without editing the page: `?debug`, then `dbg.cloud.client('…')` in the console.
+
+Sign-in lasts an hour (Google gives a page no longer token); after that the page says *Sign in again*. `dbg.cloud()` shows the state.
+
 ## Playing on a phone
 
 The phone and the computer must be on the same network.

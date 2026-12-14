@@ -18,6 +18,7 @@ var FILES = [
   'js/core/input.js',
   'js/core/device.js',
   'js/core/save.js',
+  'js/core/cloud.js',
   'js/core/loop.js',
   'data/loc_fog.js',
   'data/loc_creek.js',
