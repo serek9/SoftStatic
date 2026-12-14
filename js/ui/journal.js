@@ -51,7 +51,7 @@ G.ui.journal = (function () {
       GX = RP[0] + U.PAD; GY = by + 38;
       ROWS = Math.max(1, Math.floor((bh - 38 - 34) / (CH + GAP))); // Phase 147: one row on a short screen rather than tiles under the hints
       NOTES_W = lw - 2 * U.PAD - 2; WHERE_W = NOTES_W - 10;
-      NOTES_MAX = Math.max(3, Math.floor((bh - (U.TAB + U.PAD + PLATE_H + 6 + 3 * U.ROW + 4) - U.PAD - (U.touch() ? 0 : U.KEY_H)) / F.LINE_H));
+      NOTES_MAX = Math.max(3, Math.floor((bh - (U.TAB + U.PAD + PLATE_H + 6 + 3 * U.ROW + 4) - U.PAD - 2 - (U.touch() ? 0 : U.KEY_H)) / F.LINE_H)); // Phase 148: 2 px so the last line clears the rim
     }
     return true;
   }
@@ -64,7 +64,7 @@ G.ui.journal = (function () {
   var locs = [], locIdx = 0, famIdx = 0;
   var list = [];          // species indices passing the filters
   var focus = 2;          // 0 location filter, 1 family filter, 2 grid
-  var sel = 0, top = 0;   // selected entry in list; first visible grid row
+  var sel = 0, top = 0, nTop = 0; // Phase 148: nTop, the first note shown when the notes run past the page   // selected entry in list; first visible grid row
   var entry = [];         // every line of the entry page, built on selection: {s, key, hand}
   var notes = [];         // the handwritten part of it, wrapped for the page: {s, key}
   var page = { name: '', family: '', where: '', count: '', best: '', got: false, ghost: false, bestAt: '', parts: [] }; // Phase 93.2: bestAt, parts
@@ -190,7 +190,7 @@ G.ui.journal = (function () {
 
   // Builds the entry page for list[i]. Viewing a caught entry clears its NEW mark.
   function select(i) {
-    sel = i;
+    sel = i; nTop = 0;
     if (sel < top * COLS) top = Math.floor(sel / COLS);
     if (sel >= (top + ROWS) * COLS) top = Math.floor(sel / COLS) - ROWS + 1;
     entry.length = 0; notes.length = 0;
@@ -313,7 +313,11 @@ G.ui.journal = (function () {
   function update() {
     var inp = G.core.input;
     if (lay()) select(sel);                                                        // Phase 90: re-wrapped for a new layout
-    if (narrow && reading && (inp.pressed('back') || inp.pressed('left') || inp.pressed('right') || inp.pressed('up') || inp.pressed('down'))) { if (inp.pressed('back')) { reading = false; return true; } }
+    if (narrow && reading && (inp.pressed('back') || inp.pressed('left') || inp.pressed('right') || inp.pressed('up') || inp.pressed('down'))) {
+      if (inp.pressed('back')) { reading = false; return true; }
+      var nd = (inp.pressed('down') ? 1 : 0) - (inp.pressed('up') ? 1 : 0);
+      if (nd) { nTop += nd; return true; }                                          // Phase 148: the page's notes scroll
+    }
     if (narrow && reading && inp.pressed('action') && !stockRow.show) { reading = false; return true; }
     if (inp.pressed('journal') || inp.pressed('back')) { close(); return false; }
     if (inp.pressed('map')) { G.ui.menu.open('milestones', 'journal'); return true; } // Phase 94.1: M, the milestones page (back returns here)
@@ -411,7 +415,11 @@ G.ui.journal = (function () {
     var ny = ry + 3 * U.ROW + 4;
     ctx.fillStyle = P.fog_dark; ctx.fillRect(lx, ny - 4, iw, 1);
     var nmax = stockRow.show ? NOTES_MAX - 3 : NOTES_MAX;                       // Phase 85: room for the STOCK row
-    for (i = 0; i < notes.length && i < nmax; i++) F.drawText(ctx, notes[i].s, lx, ny + i * F.LINE_H, INK[notes[i].key] || notes[i].key, jt, sel * 31 + i);
+    nmax = Math.max(1, Math.min(nmax, Math.floor((y + LP[3] - U.PAD - 1 - F.FONT_H - ny) / F.LINE_H) + 1 - (stockRow.show ? 3 : 0))); // Phase 148: never past the rim
+    nTop = Math.max(0, Math.min(nTop, notes.length - nmax));                       // Phase 148: notes past the page scroll (W/S, a drag, the wheel, a tap on the page's halves)
+    for (i = 0; nTop + i < notes.length && i < nmax; i++) { var nn = notes[nTop + i]; F.drawText(ctx, nn.s, lx, ny + i * F.LINE_H, INK[nn.key] || nn.key, jt, sel * 31 + nTop + i); }
+    if (nTop > 0) F.drawText(ctx, '^', lx + iw - 6, ny, 'signal_amber');
+    if (nTop + nmax < notes.length) F.drawText(ctx, 'v', lx + iw - 6, ny + (nmax - 1) * F.LINE_H, 'signal_amber');
 
     if (stockRow.show) {                                                           // Phase 85: the STOCK row at the pond
       var sy = y + LP[3] - U.PAD - U.KEY_H, kw = U.key(ctx, 'STOCK ' + (stockRow.cls || '-'), lx, sy, stockRow.ok);
@@ -455,6 +463,7 @@ G.ui.journal = (function () {
     var U = G.ui.panel, gx = U.ux(gx0), gy = U.uy(gy0);                            // Phase 90: UI px
     if (lay()) select(sel);
     if (narrow && reading) { if (stockRow.show) return 'action'; reading = false; return 'none'; } // one panel: a tap on the page turns back (or stocks)
+    if (!narrow && gx >= LP[0] && gx < LP[0] + LP[2] && gy >= LP[1] && gy < LP[1] + LP[3]) { nTop += gy < LP[1] + (LP[3] >> 1) ? -1 : 1; return 'none'; } // Phase 148: the page's halves scroll its notes
     var rx = U.left(RP[0]), fy = U.top(RP[1]), w0 = U.keyW(title.loc), w1 = U.keyW(title.rar), i;
     if (gy >= fy - 2 && gy < fy + U.KEY_H + 2) {
       if (gx >= rx && gx < rx + w0) { focus = 0; return 'right'; }

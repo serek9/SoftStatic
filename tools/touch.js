@@ -13,7 +13,8 @@ const M = (w, h, d) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 
 const DEV = {
   'iphone-se': M(667, 375, 2), 'small-android': M(568, 320, 2), 'iphone-13': M(844, 390, 3), 'galaxy-s8': M(740, 360, 3),
   'pixel-7': M(915, 412, 2.6), 'pro-max': M(932, 430, 3), 'fold-cover': M(653, 280, 2.6), 'ipad': M(1024, 768, 2),
-  'iphone-13-upright': M(390, 844, 3), 'iphone-se-large': M(667, 375, 2), 'small-android-large': M(568, 320, 2)
+  'iphone-13-upright': M(390, 844, 3), 'iphone-se-large': M(667, 375, 2), 'small-android-large': M(568, 320, 2),
+  'pc-mouse': { viewport: { width: 1280, height: 720 } }                      // Phase 148: the mouse picks rows and its wheel scrolls
 };
 const URL = 'http://127.0.0.1:5517/?debug&seed=7&tour';
 const ROW_CSS = 26; // the least height of a tapped row (28 asked; a 1 px rounding each side)
@@ -45,6 +46,41 @@ const ROW_CSS = 26; // the least height of a tapped row (28 asked; a 1 px roundi
       const [x, y] = await pt(4, 4); await touch('touchStart', x, y); await touch('touchEnd', x, y); await wait(100); // the first touch only wakes the page
     }
     const large = name.endsWith('-large');
+    if (name === 'pc-mouse') {                                               // ---- the PC: clicks and the wheel -----------
+      const gp = (gx, gy) => ev(([x, y]) => { const r = document.querySelector('canvas').getBoundingClientRect(); return [r.left + x / 640 * r.width, r.top + y / 360 * r.height]; }, [gx, gy]);
+      const click = async (gx, gy) => { const [x, y] = await gp(gx, gy); await p.mouse.click(x, y); await wait(120); };
+      const wheel = async (gx, gy, dy) => { const [x, y] = await gp(gx, gy); await p.mouse.move(x, y); await p.mouse.wheel(0, dy); await wait(150); };
+      await p.goto(URL); await wait(1500);
+      await ev(() => { dbg.caught(3); G.state.save.settings.tips = false; G.ui.menu.open('pause'); }); await wait(300);
+      let pr = await ev(() => G.ui.menu.probe());
+      await click(pr.rect[0] + 30, pr.y0 + 3 * pr.rh + pr.rh / 2);
+      check((await ev(() => G.ui.menu.probe().sel)) === 3, 'MENU: a click on a row chooses it');
+      await click(pr.rect[0] + 30, pr.y0 + 3 * pr.rh + pr.rh / 2);
+      check((await ev(() => G.ui.menu.current())) === 'milestones', 'MENU: a second click does it (Milestones opens)');
+      let mi = await ev(() => G.ui.milestones.probe());
+      await wheel(mi.rect[0] + 40, mi.rect[1] + 40, 200);
+      const mt = (await ev(() => G.ui.milestones.probe())).top;
+      check(mt > mi.top || mi.show >= mi.n, `MILESTONES: the wheel scrolls (${mi.top} -> ${mt})`);
+      await ev(() => G.ui.menu.open('map')); await wait(300);
+      const st = await ev(() => G.ui.map.STOPS.find(s => s.id === 'harts'));
+      await click(st.x, st.y);
+      check((await ev(() => G.ui.map.probe().sel)) === 'harts', 'CHART: a click on a stop chooses it');
+      await p.goto(URL); await wait(1500);
+      await ev(() => { dbg.caught(3); G.state.save.settings.tips = false; dbg.ui('shop'); }); await wait(700);
+      await ev(() => G.ui.shop.tabTest(2, 0)); await wait(200);
+      let sh = await ev(() => G.ui.shop.probe());
+      await wheel(sh.list[0] + 40, sh.list[1] + 40, 120);
+      let s2 = await ev(() => G.ui.shop.probe());
+      check(s2.top >= sh.top + 2 && s2.sel === sh.sel, `SHOP: the wheel scrolls the list, the choice kept (view ${sh.top} -> ${s2.top})`);
+      await click(sh.list[0] + 40, s2.rowY0 + s2.rowH * 1.5);
+      const s3 = await ev(() => G.ui.shop.probe());
+      check(s3.sel === s2.top + 1, `SHOP: a click on a row chooses it (row ${s2.top + 1} -> ${s3.sel})`);
+      await click(sh.list[0] + sh.list[2] - 14, sh.list[1] + sh.list[3] - sh.foot / 2);
+      check((await ev(() => G.ui.shop.probe().tab)) === 3, 'SHOP: a click on the foot\'s > turns the shelf');
+      check(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+      console.log(`\n${name} 1280x720 mouse`); for (const l of out) console.log('  ' + l);
+      await ctx.close(); continue;
+    }
     const geo = () => ev(() => { const U = G.ui.panel, L = G.core.input.layout(), e = L.buttons[4]; return { VW: U.VW(), VH: U.VH(), css: U.css(), esc: e.on ? [e.x, e.y, e.w, e.h] : null }; });
     const meets = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
     async function onScreen(label, rects) {
@@ -168,9 +204,30 @@ const ROW_CSS = 26; // the least height of a tapped row (28 asked; a 1 px roundi
     await tap(sh.list[0] + sh.list[2] * 0.75, sh.list[1] + sh.list[3] - sh.foot / 2);
     const s1 = (await ev(() => G.ui.shop.probe())).sel;
     check(s1 > s0, `SHOP: the foot's right half pages on (${s0} -> ${s1})`);
-    await drag(sh.list[0] + 40, sh.rowY0 + sh.rowH / 2, -sh.rowH * 2.3);
-    const s2 = (await ev(() => G.ui.shop.probe())).sel;
-    check(s2 >= s1 + 2, `SHOP: a drag up moves down the list (${s1} -> ${s2})`);
+    const v0 = await ev(() => G.ui.shop.probe());
+    await drag(sh.list[0] + 40, sh.rowY0 + sh.rowH * (v0.rows - 0.5), -sh.rowH * 2.3);
+    const v1 = await ev(() => G.ui.shop.probe());
+    check(v1.top >= Math.min(v0.top + 2, v0.n - v0.rows) && v1.sel === v0.sel, `SHOP: a drag up scrolls the list under the finger, the choice kept (view ${v0.top} -> ${v1.top}, chosen ${v0.sel} -> ${v1.sel})`);
+    await drag(sh.list[0] + 40, sh.rowY0 + sh.rowH / 2, sh.rowH * 1.3);
+    const v2 = await ev(() => G.ui.shop.probe());
+    check(v2.top === Math.max(0, v1.top - 1), `SHOP: a drag down scrolls back (view ${v1.top} -> ${v2.top})`);
+    const want = v2.top + v2.rows - 1;                                         // the last row shown: two taps buy it, the view holding still between
+    await tap(sh.list[0] + 40, sh.rowY0 + (v2.rows - 1) * sh.rowH + sh.rowH / 2);
+    const v3 = await ev(() => G.ui.shop.probe());
+    check(v3.sel === want && v3.top === v2.top, `SHOP: a tap on the last row shown chooses it and the list holds still (row ${want}, view ${v2.top} -> ${v3.top})`);
+    // Rusty's shelves: the foot turns them, even a short shelf
+    const nt = await ev(() => G.ui.shop.tabs());
+    missed = [];
+    await ev(() => G.ui.shop.tabTest(0, 0)); await wait(150);
+    for (let k = 1; k <= nt; k++) {
+      const q = await ev(() => G.ui.shop.probe());
+      await tap(q.list[0] + q.list[2] - 14, q.list[1] + q.list[3] - q.foot / 2);
+      const t = (await ev(() => G.ui.shop.probe())).tab;
+      if (t !== k % nt) missed.push(`${q.tab}->${t}`);
+    }
+    check(!missed.length, `SHOP: the foot's > turns every one of Rusty's ${nt} shelves, short ones too` + (missed.length ? ' ' + missed.join(', ') : ''));
+    sh = await ev(() => G.ui.shop.probe());
+    await onScreen('SHOP (Rusty)', [sh.list, sh.item]);
 
     check(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
     const d = DEV[name].viewport;

@@ -190,14 +190,14 @@ G.ui.shop = (function () {
   var BOX = { x: 24, y: 290, w: 592, h: 62 }, CH = { x: 488, y: 196, w: 128, h: 88 };
   // Phase 46: the item window's two panels at the top right (the list, the chosen item), and
   // the list's title for each shelf.
-  var LIST = { x: 392, y: 8, w: 240, h: 140, rowH: 16, rows: 6 }, ITEM = { x: 392, y: 154, w: 240, h: 98 };
+  var LIST = { x: 392, y: 8, w: 240, h: 140, rowH: 16, rows: 6 }, ITEM = { x: 392, y: 154, w: 240, h: 110 }; // Phase 148: room for two lines of its state
   // 8.4 #38: the panels open now, for the on-screen ESC key to keep off (with their tabs).
   var BOX_R = [BOX.x, BOX.y - 13, BOX.w, BOX.h + 13], CH_R = [CH.x, CH.y - 13, CH.w, CH.h - 1];
   var LIST_R = [LIST.x, LIST.y, LIST.w, LIST.h], ITEM_R = [ITEM.x, ITEM.y, ITEM.w, ITEM.h];
   var R_NONE = [], R_BOX = [BOX_R], R_CHOICE = [BOX_R, CH_R], R_ITEMS = [LIST_R, ITEM_R];
   // Phase 90: on the UI layer the box, the choice and the item window are laid out on the
   // picture there (a PC at the normal text size keeps the numbers above); rows grow for a thumb.
-  var lv = -1, CH_ROW = 22, FOOT = 16;
+  var lv = -1, CH_ROW = 22, FOOT = 16, DESC = 4; // Phase 148: DESC, the description's lines in the item panel
   function lay() {
     var U = G.ui.panel;
     if (lv === U.ver()) return;
@@ -205,32 +205,39 @@ G.ui.shop = (function () {
     if (U.on()) {
       var p = U.pic(), rh = Math.max(16, U.rowH());
       BOX.w = p[2] - 32; BOX.x = p[0] + 16; BOX.h = 62; BOX.y = p[1] + p[3] - 8 - BOX.h;
-      CH_ROW = Math.max(22, U.rowH() + 2); CH.w = 128; CH.h = 26 + 3 * CH_ROW - 20; CH.x = BOX.x + BOX.w - CH.w; CH.y = BOX.y - U.TAB - 8 - CH.h + 14;
+      CH_ROW = Math.max(22, U.rowH() + 2); CH.w = 128; CH.h = 3 * CH_ROW + 18; CH.x = BOX.x + BOX.w - CH.w; CH.y = BOX.y - U.TAB - 8 - CH.h + 14; // Phase 148: the body holds the three rows (it was short by a row's part on a phone)
       // Phase 147 (PLAN_UX.md round 7): the list's foot (it pages, or turns the shelf) is a
       // thumb's height on a phone; on a screen too short for the list over the item (a
       // foldable's cover, large text) the item stands beside the list, both on the screen.
       FOOT = U.touch() ? Math.max(16, U.fromCss(26)) : 16;
       var VH = U.VH(), VW = U.VW(), insL = U.layer.insL, insR = U.layer.insR;
       LIST.w = 240; LIST.x = Math.min(p[0] + p[2] - 8, VW - insR - 4) - LIST.w; LIST.y = p[1] + 8; LIST.rowH = rh;
-      var fixed = U.TAB + U.PAD + FOOT, stacked = Math.floor((Math.min(p[3], VH - p[1]) - 16 - 98 - 6 - fixed) / rh);
-      ITEM.h = 98;
-      if (stacked >= 3) {
-        LIST.rows = Math.min(6, stacked); ITEM.x = LIST.x; ITEM.w = 240;
+      // Phase 148 (PLAN_UX.md round 8): the item beside the list when there is room for it (at
+      // least 200 UI px) and that shows more rows than the item under the list; the list then
+      // runs the screen's height, up to 10 rows.
+      var fixed = U.TAB + U.PAD + FOOT, stacked = Math.floor((Math.min(p[3], VH - p[1]) - 16 - 110 - 6 - fixed) / rh);
+      var right = LIST.x + LIST.w, room = right - 6 - (insL + 4);
+      if (room < 480 && room >= 416) { LIST.w = Math.max(216, room - 200); LIST.x = right - LIST.w; } // a little narrower, so the item fits beside it
+      var sideW = Math.min(240, LIST.x - 6 - (insL + 4)), sideY = Math.max(4, p[1] + 4), side = Math.floor((VH - sideY - 4 - fixed) / rh);
+      ITEM.h = 110; DESC = 4;
+      if (sideW >= 200 && side > Math.min(8, stacked) && side >= 2) {
+        LIST.y = sideY; LIST.rows = Math.min(10, side); LIST.h = fixed + LIST.rows * rh;
+        ITEM.w = sideW; ITEM.x = LIST.x - 6 - ITEM.w; ITEM.y = LIST.y; DESC = Math.max(4, Math.min(6, Math.floor((VH - ITEM.y - 4 - 62) / U.ROW))); ITEM.h = 62 + DESC * U.ROW;
+      } else if (stacked >= 3) {
+        LIST.w = 240; LIST.x = right - 240; LIST.rows = Math.min(8, stacked); ITEM.x = LIST.x; ITEM.w = 240;
         LIST.h = fixed + LIST.rows * rh; ITEM.y = LIST.y + LIST.h + 6;
       } else {
-        LIST.y = Math.max(4, p[1] + 4); LIST.rows = Math.max(2, Math.min(6, Math.floor((VH - LIST.y - 4 - fixed) / rh)));
-        LIST.h = fixed + LIST.rows * rh;
-        ITEM.w = Math.min(240, LIST.x - 6 - (insL + 4)); ITEM.x = LIST.x - 6 - ITEM.w; ITEM.y = LIST.y;
-        if (ITEM.w < 180) { ITEM.w = 240; ITEM.x = LIST.x; LIST.rows = Math.max(1, Math.min(2, Math.floor((VH - LIST.y - 8 - ITEM.h - fixed) / rh))); LIST.h = fixed + LIST.rows * rh; ITEM.y = LIST.y + LIST.h + 4; }
+        LIST.w = 240; LIST.x = right - 240; LIST.y = sideY; ITEM.w = 240; ITEM.x = LIST.x; LIST.rows = Math.max(1, Math.min(2, Math.floor((VH - LIST.y - 8 - ITEM.h - fixed) / rh))); LIST.h = fixed + LIST.rows * rh; ITEM.y = LIST.y + LIST.h + 4;
       }
     } else {
-      BOX.x = 24; BOX.y = 290; BOX.w = 592; BOX.h = 62; CH.x = 488; CH.y = 196; CH.w = 128; CH.h = 88; CH_ROW = 22;
-      FOOT = 16; LIST.x = 392; LIST.y = 8; LIST.w = 240; LIST.h = 140; LIST.rowH = 16; LIST.rows = 6; ITEM.x = 392; ITEM.y = 154; ITEM.w = 240; ITEM.h = 98;
+      BOX.x = 24; BOX.y = 290; BOX.w = 592; BOX.h = 62; CH.x = 488; CH.y = 196; CH.w = 128; CH.h = 3 * 22 + 18; CH_ROW = 22;
+      FOOT = 16; LIST.x = 392; LIST.y = 8; LIST.w = 240; LIST.h = 140; LIST.rowH = 16; LIST.rows = 6; ITEM.x = 392; ITEM.y = 154; ITEM.w = 240; ITEM.h = 110;
     }
     BOX_R[0] = BOX.x; BOX_R[1] = BOX.y - 13; BOX_R[2] = BOX.w; BOX_R[3] = BOX.h + 13;
     CH_R[0] = CH.x; CH_R[1] = CH.y - 13; CH_R[2] = CH.w; CH_R[3] = CH.h - 1;
     LIST_R[0] = LIST.x; LIST_R[1] = LIST.y; LIST_R[2] = LIST.w; LIST_R[3] = LIST.h;
     ITEM_R[0] = ITEM.x; ITEM_R[1] = ITEM.y; ITEM_R[2] = ITEM.w; ITEM_R[3] = ITEM.h;
+    if (open === 'items' && list.length) describe();                                // Phase 148: the words wrapped again for the new width
   }
   var TITLES = { rusty: 'BUY', rack: 'THE RACK', gear: 'GEAR', worms: 'WORMS', crickets: 'CRICKETS', tank: 'THE TANK', jar: 'THE JAR', lures: 'LURES' };
   var rusty = { face: 'down', fr: 3 };
@@ -354,7 +361,9 @@ G.ui.shop = (function () {
       }
       status = (b.unlimited ? '' : 'You have ' + have + '. ') + (on ? 'On the hook.' : '');
     }
-    txt.name = F.wrap(name, ITEM.w - 90);
+    var room = ITEM.w - 2 * G.ui.panel.PAD - F.measureBold(txt.price || '') - 36;     // Phase 148: the title tab beside the price's
+    if (it.kind === 'five' && F.measureBold(name) > room) name = name.replace(', five packs', ' x5');
+    txt.name = F.measureBold(name) > room ? F.wrap(name, room) : [name];
     txt.icon = it.icon === 'lure' ? it.id : ''; // Phase 73: the lure at its native size, the text beside it
     txt.desc = F.wrap(desc, ITEM.w - 2 * G.ui.panel.PAD - (txt.icon ? G.gfx.luregen.iconImg(txt.icon).width + 6 : 0));
     txt.status = F.wrap(status, ITEM.w - 2 * G.ui.panel.PAD);
@@ -447,8 +456,24 @@ G.ui.shop = (function () {
   var remarkN = 0;
   function pageLen() { var n = 0, p = pages[page]; for (var i = 0; i < p.length; i++) n += p[i].length; return n; }
 
+  // Phase 148 (PLAN_UX.md round 8): the list's first shown row is its own (ltop): keys and taps
+  // keep the chosen row in view (one row of what follows showing, the Buy 5 row under a lure),
+  // a dragging finger or the mouse wheel moves the view and leaves the choice where it is.
+  var ltop = 0, ltopSel = -1;
+  function view() {
+    var rows = LIST.rows, n = list.length;
+    if (sel !== ltopSel) {
+      var ahead = rows > 2 ? 1 : 0;
+      if (sel < ltop) ltop = sel; else if (sel > ltop + rows - 1 - ahead) ltop = sel - rows + 1 + ahead;
+      ltopSel = sel;
+    }
+    ltop = Math.max(0, Math.min(ltop, n - rows));
+    return ltop;
+  }
+  function scrollBy(d) { ltop += d; view(); }
   // The item window over the room, for every shelf (Rusty's Buy) or one shelf (Phase 38).
   function showItems(entries, src) {
+    ltop = 0; ltopSel = -1;
     list.length = 0;
     entries = withFives(entries);                                                    // Phase 96.3
     for (var i = 0; i < entries.length; i++) list.push(entries[i]);
@@ -531,7 +556,8 @@ G.ui.shop = (function () {
     } else if (open === 'items') {
       if (inp.pressed('back')) { if (from === 'rusty') open = 'choice'; else open = ''; return; }
       var d = M.axis('up', 'down'), pg = M.axis('left', 'right');
-      if (d) { sel = (sel + d + list.length) % list.length; row = list[sel][0]; col = list[sel][1]; describe(); say(''); }
+      if (d && G.core.input.dragged()) scrollBy(d);                                  // Phase 148: a finger or the wheel moves the view
+      else if (d) { sel = (sel + d + list.length) % list.length; row = list[sel][0]; col = list[sel][1]; describe(); say(''); }
       if (pg) { if (from === 'rusty') showTab(pg); else pageBy(pg); }                 // Phase 69: A/D turn a page; Phase 133: at Rusty's, the shelf
       if (inp.pressed('action')) act();
     }
@@ -576,8 +602,8 @@ G.ui.shop = (function () {
     if (open === 'box') return gx >= BOX.x && gx < BOX.x + BOX.w && gy >= BOX.y - U.TAB && gy < BOX.y + BOX.h ? 'action' : 'none';
     if (open === 'choice') {
       for (i = 0; i < CHOICES.length; i++) {
-        var cy = CH.y + 8 + i * CH_ROW;
-        if (gx >= CH.x && gx < CH.x + CH.w && gy >= cy - 4 - ((CH_ROW - 22) >> 1) && gy < cy - 4 - ((CH_ROW - 22) >> 1) + CH_ROW) {
+        var cb = CH.y + 2 + i * CH_ROW;
+        if (gx >= CH.x && gx < CH.x + CH.w && gy >= cb && gy < cb + CH_ROW) {
           if (i !== choice) { choice = i; return 'none'; }
           return 'action';
         }
@@ -585,15 +611,15 @@ G.ui.shop = (function () {
       return 'none';
     }
     if (open === 'items') {
-      var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + (rows > 2 ? 2 : 1), list.length - rows));
+      var rows = LIST.rows, top = view();
       for (i = top; i < list.length && i < top + rows; i++) {
         var ry = U.top(LIST.y) + (i - top) * LIST.rowH;
         if (gx >= LIST.x && gx < LIST.x + LIST.w && gy >= ry - 1 && gy < ry - 1 + LIST.rowH) {
-          if (i !== sel) { sel = i; row = list[i][0]; col = list[i][1]; describe(); say(''); return 'none'; }
+          if (i !== sel) { sel = i; ltopSel = i; row = list[i][0]; col = list[i][1]; describe(); say(''); return 'none'; } // Phase 148: the view stays put under the finger
           return 'action';
         }
       }
-      if (list.length > rows && gx >= LIST.x && gx < LIST.x + LIST.w && gy >= LIST.y + LIST.h - FOOT && gy < LIST.y + LIST.h) { // Phase 69: the foot of the list pages it (left half up, right half down)
+      if ((from === 'rusty' || list.length > rows) && gx >= LIST.x && gx < LIST.x + LIST.w && gy >= LIST.y + LIST.h - FOOT && gy < LIST.y + LIST.h) { // Phase 148: at Rusty's a short shelf turns too // Phase 69: the foot of the list pages it (left half up, right half down)
         if (from === 'rusty') showTab(gx < LIST.x + (LIST.w >> 1) ? -1 : 1); else pageBy(gx < LIST.x + (LIST.w >> 1) ? -1 : 1); return 'none';
       }
       var hx = U.left(ITEM.x), hy = ITEM.y + ITEM.h - U.PAD - U.KEY_H;
@@ -634,9 +660,9 @@ G.ui.shop = (function () {
       // Phase 54: Buy, Talk, Leave as a list in a small panel, the chosen row on the list's bar.
       var U = G.ui.panel;
       U.frame(ctx, CH.x, CH.y - U.TAB, CH.w, CH.h + U.TAB - 14, '');
-      for (i = 0; i < CHOICES.length; i++) {
-        var cy = CH.y + 8 + i * CH_ROW;
-        if (i === choice) { ctx.fillStyle = P.rust_dark; ctx.fillRect(CH.x + 3, cy - 4, CH.w - 6, 16); ctx.fillStyle = P.signal_amber; ctx.fillRect(CH.x + 3, cy - 4, 2, 16); }
+      for (i = 0; i < CHOICES.length; i++) {                                         // Phase 148: each row a band CH_ROW tall, its word centred in it
+        var cb = CH.y + 2 + i * CH_ROW, cy = cb + ((CH_ROW - F.FONT_H) >> 1);
+        if (i === choice) { ctx.fillStyle = P.rust_dark; ctx.fillRect(CH.x + 3, cb, CH.w - 6, CH_ROW - 1); ctx.fillStyle = P.signal_amber; ctx.fillRect(CH.x + 3, cb, 2, CH_ROW - 1); }
         F.bold(ctx, CHOICES[i], CH.x + 16, cy, i === choice ? 'signal_amber' : 'bone');
       }
     }
@@ -648,7 +674,7 @@ G.ui.shop = (function () {
       if (save.coins !== lastCoins) { lastCoins = save.coins; txt.coins = '' + save.coins; }
       U.frame(ctx, x, y, LIST.w, LIST.h, from === 'rusty' ? TABS[tab].n : (TITLES[from] || 'BUY'), '  ' + txt.coins, 'bone'); // room for the coin
       ctx.drawImage(coin, U.asideX(x, LIST.w, '  ' + txt.coins), y + 4);
-      var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + (rows > 2 ? 2 : 1), list.length - rows)); // Phase 43: the list scrolls
+      var rows = LIST.rows, top = view(); // Phase 43: the list scrolls
       if (top < 0) top = 0;
       ctx.imageSmoothingEnabled = false;
       for (i = top; i < list.length && i < top + rows; i++) {
@@ -663,27 +689,34 @@ G.ui.shop = (function () {
         F.drawText(ctx, l.price, x + LIST.w - U.PAD - pw, ry + 3 + ((LIST.rowH - 16) >> 1), l.price === 'OWNED' || l.price === 'BEST' ? 'fog_mid' : 'rust_hi');
         if (l.mark) F.drawText(ctx, l.mark, x + LIST.w - U.PAD - 8 - pw - F.measure(l.mark), ry + 3 + ((LIST.rowH - 16) >> 1), l.mark === 'ON' ? 'moss_lit' : 'fog_light');
       }
-      if (top > 0) F.drawText(ctx, '^', x + (LIST.w >> 1) - 8, y + LIST.h - 12, 'fog_mid');           // more above, more below
-      if (top + rows < list.length) F.drawText(ctx, 'v', x + (LIST.w >> 1) + 4, y + LIST.h - 14, 'fog_mid');
-      if (from === 'rusty') { // Phase 133: the shelves as marks, the one shown lit, and the keys that turn them
-        var mx = x + U.PAD + 2, my = y + LIST.h - 11;
-        F.drawText(ctx, '<', mx, my - 2, 'fog_mid'); mx += 8;
-        for (var tb = 0; tb < TABS.length; tb++) { ctx.fillStyle = P[tb === tab ? 'signal_amber' : 'fog_dark']; ctx.fillRect(mx + tb * 8, my, 5, 5); }
-        F.drawText(ctx, '>', mx + TABS.length * 8 + 1, my - 2, 'fog_mid');
-        if (!G.core.device.touch()) F.drawText(ctx, 'A/D shelf', mx + TABS.length * 8 + 12, my - 2, 'fog_mid');
+      // Phase 148 (PLAN_UX.md round 8): a scrollbar beside the rows (where the view is, how much
+      // there is), and a foot with < and > at its ends: the shelf at Rusty's (its marks between),
+      // a page elsewhere (where in the list between). On a phone the ends are buttons a thumb takes.
+      if (list.length > rows) {
+        var ty0 = U.top(y) - 1, th = rows * LIST.rowH, kh = Math.max(4, Math.round(th * rows / list.length)), ky = ty0 + Math.round((th - kh) * top / Math.max(1, list.length - rows));
+        ctx.fillStyle = P.night_deep; ctx.fillRect(x + LIST.w - 4, ty0, 2, th);
+        ctx.fillStyle = P.fog_mid; ctx.fillRect(x + LIST.w - 4, ky, 2, kh);
       }
-      if (list.length > rows && from !== 'rusty') { // Phase 69: where in the list, and the keys that page it
+      var touchFoot = G.core.device.touch(), fy = y + LIST.h - FOOT, fh = FOOT - 3, aw = touchFoot ? Math.max(18, fh + 6) : 10, mid = x + (LIST.w >> 1);
+      var turns = from === 'rusty' || list.length > rows;
+      if (turns && touchFoot) { U.button(ctx, '<', x + 4, fy, aw, fh, 0); U.button(ctx, '>', x + LIST.w - 4 - aw, fy, aw, fh, 0); }
+      else if (turns) { F.drawText(ctx, '<', x + U.PAD + 2, fy + ((FOOT - F.FONT_H) >> 1) - 1, 'fog_mid'); F.drawText(ctx, '>', x + LIST.w - U.PAD - 4, fy + ((FOOT - F.FONT_H) >> 1) - 1, 'fog_mid'); }
+      var my = fy + ((FOOT - 5) >> 1) - 1;
+      if (from === 'rusty') { // Phase 133: the shelves as marks, the one shown lit
+        var mx = mid - ((TABS.length * 8 - 3) >> 1);
+        for (var tb = 0; tb < TABS.length; tb++) { ctx.fillStyle = P[tb === tab ? 'signal_amber' : 'fog_dark']; ctx.fillRect(mx + tb * 8, my, 5, 5); }
+        if (!touchFoot) F.drawText(ctx, 'A/D', x + U.PAD + 12, my - 1, 'fog_mid');
+      } else if (list.length > rows) { // Phase 69: where in the list
         if (txt.posSel !== sel || txt.posLen !== list.length) { txt.posSel = sel; txt.posLen = list.length; txt.pos = (sel + 1) + '/' + list.length; }
-        F.drawText(ctx, txt.pos, x + LIST.w - U.PAD - F.measure(txt.pos), y + LIST.h - 13, 'fog_mid');
-        if (G.core.device.touch()) { F.drawText(ctx, '< page', x + U.PAD + 2, y + LIST.h - 13, 'fog_mid'); F.drawText(ctx, '>', x + (LIST.w >> 1) + 14, y + LIST.h - 13, 'fog_mid'); } // Phase 147: the foot's halves, tapped
-        else F.drawText(ctx, 'A/D page', x + U.PAD + 2, y + LIST.h - 13, 'fog_mid');
+        F.drawText(ctx, txt.pos, mid - (F.measure(txt.pos) >> 1), my - 1, 'fog_mid');
+        if (!touchFoot) F.drawText(ctx, 'A/D', x + U.PAD + 12, my - 1, 'fog_mid');
       }
       x = ITEM.x; y = ITEM.y;
       U.frame(ctx, x, y, ITEM.w, ITEM.h, txt.name[0] || '', txt.price, 'signal_amber');
-      lines(ctx, txt.desc, U.left(x), U.top(y), 4, 'fog_light');
+      lines(ctx, txt.desc, U.left(x), U.top(y), DESC, 'fog_light');
       if (txt.icon) { var li = G.gfx.luregen.iconImg(txt.icon); ctx.drawImage(li, x + ITEM.w - U.PAD - li.width, U.top(y) - 2 + Math.max(0, (4 * F.LINE_H - li.height) >> 1)); }
-      if (txt.msg.length) lines(ctx, txt.msg, U.left(x), U.top(y) + 4 * U.ROW + 2, 1, txt.msgKey);
-      else lines(ctx, txt.status, U.left(x), U.top(y) + 4 * U.ROW + 2, 1, 'fog_mid');
+      if (txt.msg.length) lines(ctx, txt.msg, U.left(x), U.top(y) + DESC * U.ROW + 2, 2, txt.msgKey); // Phase 148: two lines, under DESC of the description
+      else lines(ctx, txt.status, U.left(x), U.top(y) + DESC * U.ROW + 2, 2, 'fog_mid');
       var hx = U.left(x), hy = y + ITEM.h - U.PAD - U.KEY_H;
       hx += U.hint(ctx, 'SPACE', 'choose', hx, hy);
       hx += U.hint(ctx, 'W/S', 'move', hx, hy);
@@ -698,9 +731,13 @@ G.ui.shop = (function () {
     // Phase 58: a text box or window is open over the room (the touch pad hides), and the word
     // on the touch action button for what he faces.
     busy: function () { return open !== ''; }, tap: tap,
-    scrolls: function () { return open === 'items'; }, // Phase 147: a finger drags the item list
+    scrolls: function () { return open === 'items'; },
+    // Phase 148 (tools/fit.js): Rusty's box with his line typed out, or his BUY/TALK/LEAVE choice.
+    tabTest: function (i, k) { lay(); tab = i; showItems(TABS[i].e, 'rusty'); sel = Math.min(k || 0, list.length - 1); row = list[sel][0]; col = list[sel][1]; describe(); return list.length; }, // Phase 148: Rusty's shelf i, row k
+    tabs: function () { return TABS.length; },
+    talkTest: function (what) { talk(); typed = 999; if (what === 'choice') { open = 'choice'; choice = 0; } return open; }, // Phase 147: a finger drags the item list
     // Phase 147 (tools/touch.js): the list's and the item's bounds, its rows and foot, in UI px.
-    probe: function () { lay(); var rows = LIST.rows, top = Math.max(0, Math.min(sel - rows + (rows > 2 ? 2 : 1), list.length - rows)); return { open: open, list: LIST_R.slice(), item: ITEM_R.slice(), rows: rows, rowH: LIST.rowH, top: Math.max(0, top), sel: sel, n: list.length, foot: FOOT, rowY0: G.ui.panel.top(LIST.y) - 1, tab: tab }; },
+    probe: function () { lay(); var rows = LIST.rows, top = view(); return { open: open, list: LIST_R.slice(), item: ITEM_R.slice(), rows: rows, rowH: LIST.rowH, top: top, sel: sel, cut: txt.status.length > 2 || txt.msg.length > 2 || txt.desc.length > DESC || txt.name.length > 1, n: list.length, foot: FOOT, rowY0: G.ui.panel.top(LIST.y) - 1, tab: tab }; },
     rects: function () { lay(); return open === 'box' ? R_BOX : open === 'choice' ? R_CHOICE : open === 'items' ? R_ITEMS : R_NONE; },
     word: function () { return open !== '' || !walk ? '' : faced === 'rusty' ? 'TALK' : SHELF_ITEMS[faced] ? 'LOOK' : faced === 'guitar' ? 'PLAY' : REMARKS[faced] ? 'LOOK' : ''; },
     // Tests: choose an item (shelf r, item c) in the window, as if the cursor were on it, and buy.

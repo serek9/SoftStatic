@@ -28,7 +28,7 @@ G.ui.controls = (function () {
     ['Hide the corners', 'H', 'hold the @pause key', ['still']],
     ['Menus', 'W S choose, SPACE go', 'tap a row, tap again', []]
   ];
-  var R = [0, 0, 0, 0], lv = -1, top = 0, show = ROWS.length, openT = 0, COL = 0, TXT = [];
+  var R = [0, 0, 0, 0], lv = -1, top = 0, show = ROWS.length, openT = 0, COL = 0, TXT = [], stack = false, RH = 12, IND = 10;
   // A phone's words: '@act' becomes the word on that key now (Book or Journal, Gear or Tackle).
   function said(i, touch) {
     var s = ROWS[i][touch ? 2 : 1];
@@ -42,9 +42,12 @@ G.ui.controls = (function () {
     var touch = G.core.device.touch(), w0 = 0, w1 = 0, i;
     for (i = 0; i < ROWS.length; i++) { TXT[i] = said(i, touch); w0 = Math.max(w0, F.measure(ROWS[i][0])); w1 = Math.max(w1, F.measure(TXT[i])); }
     COL = w0 + 14;
-    var p = U.pic(), w = Math.min(U.VW() - 16, 2 * U.PAD + COL + w1 + 6), foot = touch ? U.PAD : U.KEY_H + U.PAD + 2;
-    show = Math.max(4, Math.min(ROWS.length, Math.floor((p[3] - 16 - U.TAB - U.PAD - foot) / U.ROW)));
-    var h = U.TAB + U.PAD + show * U.ROW + foot;
+    // Phase 148: where the two columns do not fit the screen (Large text on a PC), each row is
+    // two lines, what it does over how, indented.
+    stack = 2 * U.PAD + COL + w1 + 6 > U.VW() - 16; RH = stack ? 2 * U.ROW : U.ROW;
+    var p = U.pic(), w = Math.min(U.VW() - 16, stack ? 2 * U.PAD + Math.max(w0, IND + w1) + 6 : 2 * U.PAD + COL + w1 + 6), foot = touch ? U.PAD : U.KEY_H + U.PAD + 2;
+    show = Math.max(stack ? 2 : 4, Math.min(ROWS.length, Math.floor((p[3] - 16 - U.TAB - U.PAD - foot) / RH)));
+    var h = U.TAB + U.PAD + show * RH + foot;
     U.place(w, h, 'top', R); R[2] = w; R[3] = h;
   }
 
@@ -67,12 +70,13 @@ G.ui.controls = (function () {
     ctx.globalAlpha = a;
     U.frame(ctx, x, y, R[2], R[3], 'CONTROLS', touch ? 'TOUCH' : 'KEYBOARD AND MOUSE', 'fog_light');
     for (i = 0; i < show && top + i < ROWS.length; i++) {
-      var r = ROWS[top + i], ry = U.top(y) + i * U.ROW;
+      var r = ROWS[top + i], ry = U.top(y) + i * RH;
       F.drawText(ctx, r[0], U.left(x), ry, 'fog_light');
-      F.drawText(ctx, TXT[top + i], U.left(x) + COL, ry, 'bone');
+      if (stack) F.drawText(ctx, TXT[top + i], U.left(x) + IND, ry + U.ROW, 'bone');
+      else F.drawText(ctx, TXT[top + i], U.left(x) + COL, ry, 'bone');
     }
     if (top > 0) F.drawText(ctx, '^', x + R[2] - U.PAD - 6, U.top(y), 'fog_mid');
-    if (top + show < ROWS.length) F.drawText(ctx, 'v', x + R[2] - U.PAD - 6, U.top(y) + (show - 1) * U.ROW, 'fog_mid');
+    if (top + show < ROWS.length) F.drawText(ctx, 'v', x + R[2] - U.PAD - 6, U.top(y) + (show - 1) * RH, 'fog_mid');
     if (!touch) { var hx = U.left(x), hy = y + R[3] - U.PAD - U.KEY_H; if (show < ROWS.length) hx += U.hint(ctx, 'W/S', 'scroll', hx, hy); U.hint(ctx, 'ESC', 'back', hx, hy); }
     ctx.globalAlpha = 1;
   }
