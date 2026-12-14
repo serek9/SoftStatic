@@ -47,6 +47,7 @@ node tools/reel.js                               # every hook reeled in from the
 node tools/reel.js pines "" pump                 # the same, reeled in pulses, within 20 s (Phase 113)
 node tools/touch.js                              # every menu and chart stop by finger on 11 phone screens, and the PC's mouse and wheel (Phases 147-148; needs the server)
 node tools/fit.js                                # no letter outside its panel, no shop item cut short, on 12 PC and phone screens (Phase 148; needs the server)
+node tools/cloud.js                              # Google sign-in and cloud tapes against an in-memory Drive (Phase 149)
 ```
 
 On Windows, use `python` instead of `python3`. URL flags: `?debug` (overlay, `dbg` console API), `?seed=N`, `?gallery`, `?tour` (every water open on the map, nothing saved), `?sw` (use the offline service worker on localhost too).

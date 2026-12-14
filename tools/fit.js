@@ -15,6 +15,9 @@ const SCREENS = {
 };
 const URL = 'http://127.0.0.1:5517/?debug&seed=7&tour';
 // Each page: a list of steps run in the page, with a wait between (ms).
+const CLOUD_IN = `(function () { var x = new XMLHttpRequest(); x.open('GET', 'tools/cloud_mock.js', false); x.send(); (0, eval)(x.responseText);
+  localStorage.setItem('softstatic_cloud', JSON.stringify({ token: 't', exp: Date.now() + 3e6, email: 'a.rather.long.address.for.fishing@example.com', sync: false }));
+  G.core.cloud.hooks.reload(); G.core.cloud.hooks.fetch = SoftStaticDrive('t').fetch; })()`;
 const SHELVES = ['rack', 'worms', 'crickets', 'tank', 'jar', 'lures'];
 const PAGES = {
   menu: [`G.ui.menu.open('pause')`],
@@ -32,7 +35,12 @@ const PAGES = {
   pier: [`dbg.tp(G.data.locations.fog.dock.x + 30)`, `0`, `0`, `G.core.input.inject('up', true)`, `G.core.input.inject('up', false)`],
   shopbox: [`dbg.ui('shop')`, `G.ui.shop.say ? 0 : 0`],
   shop: [`dbg.ui('shop')`],                                                     // every shelf and item (see below)
-  cabin: [`dbg.ui('cabin')`]
+  cabin: [`dbg.ui('cabin')`],
+  // Phase 149: the CLOUD TAPE page signed in (a long address, three tapes, a tape chosen), a tape's
+  // page with its warning, and signed out; against the in-memory Drive (tools/cloud_mock.js).
+  cloud: [CLOUD_IN, `G.core.cloud.saveNew()`, `G.core.cloud.saveNew()`, `G.core.cloud.setSync(true)`, `G.ui.menu.open('pause', '@cloud')`, `for (var i = 0; i < 2; i++) { G.core.input.inject('down', true); G.core.input.inject('down', false); }`],
+  cloudtape: [CLOUD_IN, `G.core.cloud.saveNew()`, `G.ui.menu.open('pause', '@cloud')`, `G.core.input.inject('down', true); G.core.input.inject('down', false)`, `G.core.input.inject('action', true); G.core.input.inject('action', false)`, `G.core.input.inject('down', true); G.core.input.inject('down', false)`, `G.core.input.inject('down', true); G.core.input.inject('down', false)`, `G.core.input.inject('action', true); G.core.input.inject('action', false)`],
+  cloudout: [`localStorage.removeItem('softstatic_cloud'); G.core.cloud.hooks.reload(); G.ui.menu.open('pause', '@cloud')`]
 };
 (async () => {
   const names = process.argv[2] ? process.argv[2].split(',') : Object.keys(SCREENS);

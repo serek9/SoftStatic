@@ -282,7 +282,9 @@ G.core.save = (function () {
     if (!ls || lost) return false;
     save.lastSeen = Date.now();
     if (G.rng) save.rng = G.rng.getState();
-    try { ls.setItem(KEY, encode(save)); status = 'saved'; return true; } catch (e) { return false; }
+    try { ls.setItem(KEY, encode(save)); status = 'saved'; } catch (e) { return false; }
+    if (G.core.cloud) G.core.cloud.saved(); // Phase 149: the cloud's Autosave tape is now behind
+    return true;
   }
 
   // Autosave (§0.12): on catch, purchase and location change, plus when the page is hidden
