@@ -151,6 +151,15 @@ function page(opts) {
   for (let i = 0; i < 20; i++) await Promise.resolve();
   check(d5.calls.length === 0, '?tour: nothing saved, nothing sent to the cloud');
 
+  // ---- the way in from the menu ---------------------------------------------------------------
+  // The SAVE TAPE page's Google cloud row once did nothing when chosen: PAGE_OF named it, but the
+  // pause menu's switch had no case for it. Each PAGE_OF row must be a case that opens its page.
+  const menu = fs.readFileSync(path.join(ROOT, 'js/ui/menu.js'), 'utf8');
+  const pageOf = Object.keys(vm.runInNewContext('(' + (menu.match(/var PAGE_OF = (\{[^}]*\})/) || [, '{}'])[1] + ')'));
+  const opener = (menu.match(/((?:case '[^']+': )+)goPage\(PAGE_OF\[ITEMS\[sel\]\]\)/) || [, ''])[1];
+  const missing = pageOf.filter(r => opener.indexOf("case '" + r + "':") < 0);
+  check(pageOf.includes('Google cloud') && !missing.length, 'every row that leads to a page opens it when chosen (' + pageOf.join(', ') + ')' + (missing.length ? ', not: ' + missing.join(', ') : ''));
+
   console.log(fails ? fails + ' check(s) FAILED' : 'cloud: PASS');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

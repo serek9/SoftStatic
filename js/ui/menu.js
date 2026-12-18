@@ -341,7 +341,7 @@ G.ui.menu = (function () {
         case 'Resume': pause.close(); return false;
         case 'Journal': pause.close(); open('journal'); return true; // Phase 132
         case 'Chart': if (mapAllowed()) { pause.close(); open('map'); return true; } say('Reel in first.', 'signal_amber'); break;
-        case 'Settings': case 'Save tape': goPage(PAGE_OF[ITEMS[sel]]); break;
+        case 'Settings': case 'Save tape': case 'Google cloud': goPage(PAGE_OF[ITEMS[sel]]); break; // every PAGE_OF row opens its page
         case 'Sound': st.mute = !st.mute; dirty = true; break;
         case 'Dog barks': st.dogBark = !st.dogBark; dirty = true; break; // Phase 42
         case 'Full screen': fullscreen(); break; // Phase 59.3
