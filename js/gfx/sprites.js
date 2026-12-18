@@ -100,16 +100,16 @@ G.gfx.sprites = (function () {
     // boards, orange-brown and honey where the lamps reach. Interior keys only.
     cedar_deep: '#2e120a', cedar_dark: '#4e1e10', cedar: '#6e2c14', cedar_mid: '#8e3a18', cedar_hi: '#a84a1e', cedar_lit: '#c4642a', cedar_glow: '#dc8a40',
     // Phase 124 (the shop as the user's reference shows it, js/gfx/shop_art.js): its 64 keys. Interior keys only.
-    // Regraded 2026-12-18 (the user: the shop's colours more like the cabin's): each key moved in Lab so
-    // the picture's mean and spread match the cabin's (pv*), a touch cooler: muted plum and maroon.
-    ps0: '#222429', ps1: '#0c1122', ps2: '#702934', ps3: '#3f202d', ps4: '#3e2a51', ps5: '#776564', ps6: '#3b3542', ps7: '#341c2a',
-    ps8: '#302c2e', ps9: '#5a3a3a', ps10: '#7b4240', ps11: '#502732', ps12: '#181324', ps13: '#7a6456', ps14: '#0c1d36', ps15: '#75393b',
-    ps16: '#4d3337', ps17: '#1f1526', ps18: '#562933', ps19: '#322a3a', ps20: '#2f1a29', ps21: '#111223', ps22: '#4e595f', ps23: '#60345a',
-    ps24: '#2a1828', ps25: '#551e2c', ps26: '#4f3b43', ps27: '#745759', ps28: '#767674', ps29: '#632f37', ps30: '#524f3d', ps31: '#52484f',
-    ps32: '#6b293c', ps33: '#444538', ps34: '#1e2343', ps35: '#7c594c', ps36: '#6d474a', ps37: '#744f50', ps38: '#222133', ps39: '#1a3243',
-    ps40: '#4b2530', ps41: '#613f46', ps42: '#471b29', ps43: '#3a1e2b', ps44: '#582034', ps45: '#68403e', ps46: '#5c2b34', ps47: '#743c5b',
-    ps48: '#645b44', ps49: '#6b3439', ps50: '#314a55', ps51: '#665458', ps52: '#7d4c45', ps53: '#652330', ps54: '#373b33', ps55: '#0c1a2c',
-    ps56: '#1f3c4b', ps57: '#050f21', ps58: '#402e32', ps59: '#30274b', ps60: '#4b2e56', ps61: '#0b283c', ps62: '#251727', ps63: '#45222e',
+    // Remade 2026-12-18 with the shop's restyle in the cabin's look (tools/art/shop_cabin.py): muted
+    // plum and maroon, the cabin's own wall and floor colours among them.
+    ps0: '#45222e', ps1: '#0a0c14', ps2: '#3c1f2b', ps3: '#422430', ps4: '#4d2631', ps5: '#6b373c', ps6: '#0c1122', ps7: '#783d3d',
+    ps8: '#221626', ps9: '#592a33', ps10: '#692431', ps11: '#181324', ps12: '#755c5d', ps13: '#6e4849', ps14: '#2a1828', ps15: '#2f1a29',
+    ps16: '#2a1921', ps17: '#341c2a', ps18: '#341f28', ps19: '#262547', ps20: '#1b131b', ps21: '#632f37', ps22: '#561f2f', ps23: '#7d4c45',
+    ps24: '#63363c', ps25: '#122d3f', ps26: '#563638', ps27: '#402e32', ps28: '#302c2e', ps29: '#222133', ps30: '#3e2a51', ps31: '#471a28',
+    ps32: '#4d3337', ps33: '#4b2e56', ps34: '#7c594c', ps35: '#2f1921', ps36: '#351a23', ps37: '#373b33', ps38: '#655357', ps39: '#444538',
+    ps40: '#3b3541', ps41: '#322a3a', ps42: '#222429', ps43: '#0c1a2c', ps44: '#4f3b43', ps45: '#743c5b', ps46: '#524f3d', ps47: '#613f46',
+    ps48: '#281319', ps49: '#60345a', ps50: '#51474d', ps51: '#7a6456', ps52: '#767674', ps53: '#351b1c', ps54: '#6b293c', ps55: '#1f3c4b',
+    ps56: '#0c1d36', ps57: '#645b44', ps58: '#23131c', ps59: '#314a55', ps60: '#501222', ps61: '#4e2620', ps62: '#4e595f', ps63: '#873e27',
     // Phase 128 (the cabin as the user drew it, js/gfx/cabin_art.js): its 64 keys. Interior keys only.
     pv0: '#3c212d', pv1: '#291820', pv2: '#501222', pv3: '#8a5b52', pv4: '#6b383e', pv5: '#472430', pv6: '#b62a2c', pv7: '#9b3e6b',
     pv8: '#573539', pv9: '#120c10', pv10: '#76581f', pv11: '#2c363d', pv12: '#b5775c', pv13: '#186064', pv14: '#995d4e', pv15: '#422430',

@@ -21,10 +21,11 @@ python3 room2.py        # samples it to the room and finds its 64 keys (room.pkl
 python3 room3.py        # shop_art.js (rows, keys, bulbs) and room_pal.txt (the ps* keys)
 ```
 
-Since 2026-12-18 the `ps*` keys in `sprites.js` are regraded toward the cabin's colours (the user's
-request): each key moved in Lab so the picture's weighted mean and spread match the cabin picture's,
-with b* 4 lower (a touch cooler). A fresh `room3.py` run gives the old orange keys back: regrade them
-the same way before copying them in.
+Since 2026-12-18 the shop is restyled in the cabin's look (the user's request): the cabin's plaster
+wall, grained floor, trim and door gap, with every thing in the room where it was.
+`python3 shop_cabin.py` (from any folder) makes it from the shop as it stood at commit 24096cd and the
+cabin picture, and writes `js/gfx/shop_art.js` and the `ps*` keys in `sprites.js` itself; previews
+go to `out_shop/`. A fresh `room3.py` run gives the old plank shop back.
 
 Then copy the `.js` into `js/gfx/` and the palette lines into `js/gfx/sprites.js` (replacing the
 `pf*`/`pd*`/`pr*` or `ps*` block, and keeping the keys in the INTERIOR list), and run
