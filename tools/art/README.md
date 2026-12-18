@@ -21,11 +21,11 @@ python3 room2.py        # samples it to the room and finds its 64 keys (room.pkl
 python3 room3.py        # shop_art.js (rows, keys, bulbs) and room_pal.txt (the ps* keys)
 ```
 
-Since 2026-12-18 the shop is restyled in the cabin's look (the user's request): the cabin's plaster
-wall, grained floor, trim and door gap, with every thing in the room where it was.
-`python3 shop_cabin.py` (from any folder) makes it from the shop as it stood at commit 24096cd and the
-cabin picture, and writes `js/gfx/shop_art.js` and the `ps*` keys in `sprites.js` itself; previews
-go to `out_shop/`. A fresh `room3.py` run gives the old plank shop back.
+Since 2026-12-18 the shop is no longer the reference picture: `python3 shop_room.py` (from any
+folder) builds it at the cabin's size and in the cabin's own 64 keys, from the cabin picture and
+the shop's things painted in its style, and writes `js/gfx/shop_art.js` (rows, keys, bulbs, cuts);
+previews go to `out_shop/`. The places `js/ui/shop_room.js` animates are printed at the end. The
+scripts above (`room.py`, `room2.py`, `room3.py`) made the old shop and no longer apply to it.
 
 Then copy the `.js` into `js/gfx/` and the palette lines into `js/gfx/sprites.js` (replacing the
 `pf*`/`pd*`/`pr*` or `ps*` block, and keeping the keys in the INTERIOR list), and run
