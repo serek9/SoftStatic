@@ -6,14 +6,15 @@ var G = (typeof G !== 'undefined') ? G : (globalThis.G = {});
 // what Space talks to. This file is the room; js/ui/room.js has the walk and the people,
 // js/ui/room_kit.js the parts, js/ui/shop.js the scene.
 // 2026-12-18 (the user: "make it bigger with more details and same proportions like the cabin so
-// it feels like its the same game with a consistent style"): the room is the cabin's size and
-// make (js/gfx/shop_art.js, tools/art/shop_room.py): 528×352, the cabin's frame, wall, floor and
-// window, every pixel one of the cabin's 64 keys, the walk a 15×9 grid from (GX, GY) as the
+// it feels like its the same game with a consistent style"; then: as a pixel artist would, the
+// cabin's level of detail): the room is the cabin's size and make (js/gfx/shop_art.js,
+// tools/art/shop_room.py): 528×352, the cabin's frame, wall, floor and window, the shop's things
+// painted at 4x and sampled down as the cabin was, every pixel one of the cabin's 64 keys, the walk a 15×9 grid from (GX, GY) as the
 // cabin's. Against the back wall: the rod rack, the gear bench with the lava lamp, the lure wall
 // over its glass case, a fern under the plaque, the guitar under the clock, the radio table, the
 // stock shelves behind Rusty, the drinks cooler. On the floor: Rusty's counter, the worms, the
 // crickets, the minnow tank and the freezer with the cat along the west wall, the floor lamp, the
-// rug, an armchair, the bait table, the tackle display, a barrel of nets, the monstera. The things
+// rug, an armchair by a side table, the bait table, the tackle display, a barrel of nets, the monstera. The things
 // on the floor are cut from the picture (its cuts) and drawn in order of their feet with the
 // people, so the fisher passes before and behind them. Live over it, as before: Rusty behind his
 // counter, the windows by the hour, the clock, the lava lamp, the tank, the cooler's tube, the
@@ -59,6 +60,7 @@ G.ui.shopRoom = (function () {
     { id: 'freezer', c: 0, r: 5, w: 1, h: 2, block: true, talk: 'cat' },
     { id: 'lamp', c: 3, r: 3, w: 1, h: 1, block: true, talk: '' },
     { id: 'chair', c: 2, r: 6, w: 1, h: 1, block: true, talk: '' },
+    { id: 'sidetable', c: 3, r: 6, w: 1, h: 1, block: true, talk: '' },       // a newspaper and a mug by the armchair
     { id: 'island', c: 8, r: 5, w: 2, h: 1, block: true, talk: '' },          // the bait table: a minnow bucket, crates, a net
     { id: 'display', c: 11, r: 6, w: 3, h: 1, block: true, talk: '' },        // reels and boxes on a low table
     { id: 'barrel', c: 14, r: 5, w: 1, h: 1, block: true, talk: '' },
@@ -70,7 +72,7 @@ G.ui.shopRoom = (function () {
 
   var FY = GY + 2 * T;                                        // where Rusty's feet are (behind the counter)
   // Places in the picture (room px), from tools/art/shop_room.py.
-  var LAMP = [132, 130], DESK = [422, 100], LAVA = [138, 46], TANK = [37, 190], MUG = [444, 104];
+  var LAMP = [132, 130], DESK = [422, 100], LAVA = [135, 46], TANK = [37, 188], MUG = [444, 104];
   var WIN2 = [291, 28, 35, 30];                               // the east window's glass, for the figure on the far shore
   var RUSTY_X = GX + RUSTY[0] * T + (T >> 1), RUSTY_TOP = 68;  // his head and shoulders over the counter
 
@@ -93,10 +95,10 @@ G.ui.shopRoom = (function () {
   function bake() {
     if (!base) {
       var t0 = typeof performance !== 'undefined' ? performance.now() : 0, cuts = G.gfx.shopArt.cuts;
-      base = G.gfx.bake.cached('shop:art1218', function () { return G.gfx.bake.layer(W, RH, function (c) { paintArt(c, 0, 0, W, RH, null); }); });
+      base = G.gfx.bake.cached('shop:art1218b', function () { return G.gfx.bake.layer(W, RH, function (c) { paintArt(c, 0, 0, W, RH, null); }); });
       props = [];
       for (var i = 0; i < cuts.length; i++) (function (q) {
-        props.push({ img: G.gfx.bake.cached('shop:cut1218:' + q.id, function () { return G.gfx.bake.layer(q.w, q.h, function (c) { paintArt(c, q.x, q.y, q.w, q.h, q.spans); }); }), x: q.x, y: q.y, foot: q.foot });
+        props.push({ img: G.gfx.bake.cached('shop:cut1218b:' + q.id, function () { return G.gfx.bake.layer(q.w, q.h, function (c) { paintArt(c, q.x, q.y, q.w, q.h, q.spans); }); }), x: q.x, y: q.y, foot: q.foot });
       })(cuts[i]);
       if (t0) bakeMs = performance.now() - t0;
     }
@@ -166,7 +168,7 @@ G.ui.shopRoom = (function () {
   // shimmer and its bubbles, the drinks fridge's tube flickers now and then, the radio's dial
   // breathes and a note drifts up from it, the cat lets out a z in its sleep, and now and then
   // every light in the room dips for a breath, then comes back.
-  var GLASS = [[97, 28, 35, 30], [291, 28, 35, 30]], CLOCK = [261, 32], LAVAG = [131, 39, 11, 16], TANKW = [23, 181, 28, 18], FRIDGE = [475, 32, 30, 50], DIAL = [305, 55, 10, 4], CATZ = [38, 214];
+  var GLASS = [[97, 28, 35, 30], [291, 28, 35, 30]], CLOCK = [261, 32], LAVAG = [131, 37, 11, 15], TANKW = [23, 179, 28, 16], FRIDGE = [475, 33, 30, 48], DIAL = [305, 50, 11, 5], CATZ = [50, 226];
   function artKey(x, y) { var a = G.gfx.shopArt; return a.keys[CH.indexOf(a.rows[y][x])]; }
   var faceKey = '';
   function dip(t) { var u = t % 41; return u > 40.6 ? 1 - Math.abs(u - 40.8) * 5 : 0; }     // a breath of the lights going down, every 41 s
