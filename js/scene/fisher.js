@@ -1,7 +1,7 @@
 var G = (typeof G !== 'undefined') ? G : (globalThis.G = {});
 
 // The fisher (Phase 33, PLAN_ROD.md): a posable figure and the idle director.
-// The body, the head (three tilts: ahead, down, back) and two arms are painted separately in
+// The body, the head (three tilts: ahead, down, back) and two arms are drawn separately in
 // the view's pixels (HI per world px), never rotated (8.3 #84). Each arm runs from its shoulder
 // through an elbow found by two-bone IK to the hand, painted with paint.limb for that hand's
 // place and cached per half view pixel, so no arm is painted twice. A pose is where the hands
@@ -16,17 +16,16 @@ G.scene = G.scene || {};
 G.scene.fisher = (function () {
   var A = G.gfx.paint, HI = 2;
   var STONES = ['ink', 'stone_dark', 'stone', 'stone_hi', 'stone_lit'];
-  // Phase 47: the look (data/looks.js) gives every key the figure is painted in: the coat's
-  // ramps for the body, collar and sleeves (the far arm a step darker), the skin, the hat and
-  // its shape, the hair and a beard. The shapes are the same for every look (PLAN_TACKLE.md
-  // §4.4), so the shoulders and the arms' bones, and so the IK joints, are the same too.
+  // Phase 47: the look (data/looks.js) picks the drawings (js/gfx/boat_art.js) and the keys his
+  // arms are painted in: the sleeves' (the far arm a step darker) and the hands'. The shoulders
+  // and the arms' bones, and so the IK joints, are the same for every look (PLAN_TACKLE.md §4.4).
   var ramps = {};
   function look(lk) {
     var L = typeof lk === 'object' && lk ? lk : G.data.lookOf(G.data.looks.fishers, lk || (G.state.save && G.state.save.look ? G.state.save.look.fisher : ''));
     var R = ramps[L.id];
     if (!R) {
-      var c = L.coat, k = L.skin;
-      R = ramps[L.id] = { L: L, COAT: ['ink', c[0], c[1], c[2]], FAR: ['ink', 'ink', c[0], c[1]], SKIN: k, SKIN_FAR: [k[0], k[0], k[1], k[2]] };
+      var B = G.gfx.boatArt.fishers[L.id] || G.gfx.boatArt.fishers[G.data.looks.fishers[0].id], c = B.coat, k = B.skin;
+      R = ramps[L.id] = { L: L, B: B, COAT: c, FAR: [c[0], c[0], c[0], c[1]], SKIN: k, SKIN_FAR: [k[0], k[0], k[1], k[2]] };
     }
     return R;
   }
@@ -373,62 +372,16 @@ G.scene.fisher = (function () {
 
   // ---- Drawing --------------------------------------------------------------------------
 
-  function paintBody(c, R) {
-    A.blob(c, 9, 19, 8, 8, R.COAT, { bias: 0.05 });
-    if (R.L.check) checks(c, R.L.coat[0], R.L.check);
-    A.box(c, R.L.coat[0], 3, 20, 2, 6);
+  // 2026-12-26 (the user: the whole game in the rooms' low-poly 90s style): the body and the head
+  // at its three tilts (0 ahead, 1 down, 2 back) are the rooms' models seen from the side
+  // (js/gfx/boat_art.js, tools/art/people3d.py); the arms below are painted in their coat's keys.
+  var ART_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJ';
+  function stamp(c, rows) {
+    var K = G.gfx.boatArt.keysF;
+    for (var y = 0; y < rows.length; y++) for (var x = 0; x < rows[y].length; x++) if (rows[y][x] !== '.') A.px(c, K[ART_CH.indexOf(rows[y][x])], x, y);
   }
-  // Phase 47: a check shirt: bands two px wide in the coat's dark key, three across and three
-  // down, inside the body's rim, darker (key) where they cross.
-  function checks(c, band, key) {
-    for (var y = 11; y < 26; y++) for (var x = 1; x < 18; x++) {
-      var h = y % 4 === 1 || y % 4 === 2, v = x % 4 === 1 || x % 4 === 2;
-      if (!h && !v) continue;
-      var nx = (x - 9) / 8, ny = (y - 19) / 8;
-      if (nx * nx + ny * ny < 0.75) A.px(c, h && v ? key : band, x, y);
-    }
-  }
-  // The collar and the shoulder's light, over the near arm's shoulder (as painted before 33).
-  function paintCollar(c, R) {
-    A.box(c, R.L.coat[2], 5, 14, 6, 1);
-    A.box(c, R.L.coat[0], 6, 13, 8, 2);
-  }
-
-  // tilt 0 ahead, 1 down (the face lower, the brim over it), 2 back (chin up, the brim raised).
-  function paintHead(c, tilt, R) {
-    var dy = tilt === 1 ? 1 : (tilt === 2 ? -1 : 0), L = R.L, k = L.skin, H = L.hatKeys;
-    A.blob(c, 10, 9, 4.5, 4.8, R.SKIN, { bias: 0.1 });
-    if (tilt === 2) { A.box(c, k[1], 11, 12, 3, 1); A.px(c, k[3], 14, 10); }
-    else { A.box(c, k[1], 10, 12 + Math.max(0, dy), 4, 1); A.px(c, k[1], 13, 11 + dy); }
-    A.px(c, 'ink', 12, 8 + dy); A.px(c, k[3], 13, 9 + dy); A.px(c, k[0], 7, 9);
-    if (L.beard) {                                                                   // Phase 47: round the chin and up the jaw
-      A.blob(c, tilt === 2 ? 12 : 11.5, 12.5 + Math.max(0, dy) * 0.5, 3.2, 2.2, L.beard, { bias: 0.1 });
-      A.box(c, L.beard[0], 7, 10, 1, 2); A.box(c, L.beard[1], 12, 11 + dy, 2, 1);
-    }
-    HATS[L.hat](c, H, dy);
-    A.box(c, L.hair, 5, 7, 2, 4);                                                    // hair at the back
-  }
-  // Phase 47: the hats, over the head; H dark, mid, light; dy the head's tilt at the brim.
-  var HATS = {
-    cap: function (c, H, dy) {
-      A.blob(c, 9, 4.5, 5, 3.5, H, { bias: 0.1 }); A.box(c, H[0], 4, 6, 10, 1);
-      A.box(c, H[1], 12, 5 + dy, 5, 2); A.box(c, H[0], 12, 6 + dy, 5, 1);          // the brim
-    },
-    knit: function (c, H) {                                                          // a ribbed cuff and a bobble
-      A.blob(c, 9.5, 4.5, 5.2, 4, H, { bias: 0.1 }); A.blob(c, 9, 0.6, 1.6, 1.3, H, { bias: 0.2 });
-      A.box(c, H[0], 4, 6, 11, 2);
-      for (var x = 5; x < 15; x += 2) A.px(c, H[1], x, 6);
-    },
-    bucket: function (c, H, dy) {                                                    // a soft crown, the brim all round, turned down at its edges
-      A.blob(c, 9.5, 4.2, 4.4, 3.4, H, { bias: 0.1 }); A.box(c, H[0], 5, 6, 9, 1);
-      A.box(c, H[1], 3, 7, 7, 1); A.px(c, H[0], 2, 8); A.px(c, H[0], 3, 8);
-      A.box(c, H[1], 10, 7 + dy, 6, 1); A.box(c, H[0], 11, 8 + dy, 4, 1); A.px(c, H[0], 16, 8 + dy);
-    },
-    lamp: function (c, H, dy) {                                                      // a beanie, its strap and a headlamp
-      A.blob(c, 9.5, 4.8, 5, 3.6, H, { bias: 0.1 }); A.box(c, H[0], 4, 6, 11, 2);
-      A.box(c, 'ink', 13, 5 + dy, 3, 2); A.px(c, 'stone_hi', 13, 5 + dy); A.px(c, 'lamp_glow', 15, 6 + dy);
-    }
-  };
+  function paintBody(c, R) { stamp(c, R.B.body); }
+  function paintHead(c, tilt, R) { stamp(c, R.B.head[tilt]); }
 
   // An arm from shoulder (sx, sy) to hand (hx, hy), image px, in a 40×40 canvas offset by 10.
   function paintArm(c, sx, sy, hx, hy, far, R) {
@@ -457,7 +410,6 @@ G.scene.fisher = (function () {
   function own(R) { return arts[R.L.id] || (arts[R.L.id] = {}); }
   function layer(w, h, fn) { return G.gfx.bake.layer(w, h, function (c) { A.reset(); fn(c); A.reset(); }); }
   function bodyImg(flip, R) { return img('body', flip, function () { return layer(20, 26, function (c) { paintBody(c, R); }); }, own(R)); }
-  function collarImg(flip, R) { return img('collar', flip, function () { return layer(20, 26, function (c) { paintCollar(c, R); }); }, own(R)); }
   function headImg(tilt, flip, R) { return img('head' + tilt, flip, function () { return layer(20, 26, function (c) { paintHead(c, tilt, R); }); }, own(R)); }
   function armImg(far, ix, iy, flip, R) {
     var s = far ? SH_F : SH_N;
@@ -468,7 +420,7 @@ G.scene.fisher = (function () {
   function prebake(lk) {
     var t0 = typeof performance !== 'undefined' ? performance.now() : 0, R = look(lk), p = POSES.rod;
     for (var f = 0; f < 2; f++) {
-      bodyImg(!!f, R); collarImg(!!f, R);
+      bodyImg(!!f, R);
       for (var h = 0; h < 3; h++) headImg(h, !!f, R);
       armImg(false, Math.round((p.n[0] + 6) * HI * 2) / 2, Math.round((p.n[1] + 15) * HI * 2) / 2, !!f, R);
       armImg(true, Math.round((p.f[0] + 6) * HI * 2) / 2, Math.round((p.f[1] + 15) * HI * 2) / 2, !!f, R);
@@ -522,7 +474,6 @@ G.scene.fisher = (function () {
     put(ctx, armImg(true, fix, fiy, flip, R), L - 5, top - 5);
     put(ctx, bodyImg(flip, R), L, top);
     if (!up) put(ctx, near, L - 5, top - 5);
-    put(ctx, collarImg(flip, R), L, top);
     put(ctx, headImg(fs.head, flip, R), L, top);
     if (up) put(ctx, near, L - 5, top - 5);
     if (fs.item) {

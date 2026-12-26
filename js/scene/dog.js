@@ -6,106 +6,22 @@ var G = (typeof G !== 'undefined') ? G : (globalThis.G = {});
 G.scene = G.scene || {};
 G.scene.dog = (function () {
   var S = G.gfx.sprites;
-  // Phase 18: the golden dog, painted in the 640×360 view's pixels (24×20, HI per world
+  // Phase 18: the dog, drawn in the 640×360 view's pixels (24×20, HI per world
   // pixel) and drawn at 1/HI size in the old 12×10 world box, sitting in the bow facing the
-  // way the boat does. One painting per pose and frame, made on first use.
+  // way the boat does. One image per pose and frame, made on first use.
   var A = G.gfx.paint, HI = 2, W = 24, H = 20;
   var POSES = ['idle', 'alert', 'point', 'look_down', 'stare', 'bark', 'pet', 'sleep'];
   var FRAMES = { bark: 2, pet: 2, sleep: 2 };
   var SPRITE = {};
   for (var i = 0; i < POSES.length; i++) SPRITE[POSES[i]] = 'dog_' + POSES[i];
-  // Phase 47: the breed being painted (data/looks.js): its coat, ear and muzzle ramps, the
-  // pale chest, the shapes of its ears and tail, and its bulk. Set by img() around a painting.
-  var L = null, DOG = null, EAR = null;
-
-  // The ear while the head faces ahead (o.earUp: pricked by the alert). A golden's drops, a
-  // husky's always stands, a St. Bernard's hangs heavy, a poodle's is a long fluffy fall.
-  function ear(c, hx, hy, up) {
-    var e = L.ears;
-    if (e === 'prick') { A.limb(c, hx - 1, hy - 2, hx - 0.5, hy - (up ? 6.5 : 6), 1.4, EAR, 0.1); return; }
-    if (up) { A.limb(c, hx - 1, hy - 2, hx - 1.5, hy - 5.5, 1.3, EAR, 0); return; }
-    if (e === 'heavy') A.limb(c, hx - 2, hy - 2, hx - 3.2, hy + 2.8, 1.9, EAR, 0);
-    else if (e === 'pom') A.blob(c, hx - 2.6, hy + 1.4, 1.9, 3.1, EAR, { bias: 0.15 });
-    else A.limb(c, hx - 2, hy - 2, hx - 3, hy + 2, 1.4, EAR, 0);
+  // 2026-12-26 (the user: the whole game in the rooms' low-poly 90s style): each breed's poses are
+  // its model of the rooms seen from the side (js/gfx/boat_art.js, tools/art/people3d.py). The
+  // boat's hull and the box sled's side hide the lower rows.
+  var ART_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJ';
+  function paint(c, B, pose, f) {
+    var D = G.gfx.boatArt.dogs, fr = (D[B.id] || D[G.data.looks.dogs[0].id])[pose], rows = fr[f] || fr[0], K = G.gfx.boatArt.keysD;
+    for (var y = 0; y < rows.length; y++) for (var x = 0; x < rows[y].length; x++) if (rows[y][x] !== '.') A.px(c, K[ART_CH.indexOf(rows[y][x])], x, y);
   }
-  // The tail from t0 toward t1: a golden's feather, a husky's curl over its back, a St.
-  // Bernard's low hang, a poodle's short tail with its pompom.
-  function tail(c, t0, t1) {
-    var t = L.tail;
-    if (t === 'curl') { A.limb(c, t0[0], t0[1], t0[0] - 1, t0[1] - 5, 1.4, DOG, 0.1); A.limb(c, t0[0] - 1, t0[1] - 5, t0[0] + 2, t0[1] - 6, 1.3, DOG, 0.2); }
-    else if (t === 'low') A.limb(c, t0[0], t0[1], t0[0] - 2, t0[1] + 4, 1.7, DOG, 0);
-    else if (t === 'pom') { A.limb(c, t0[0], t0[1], (t0[0] + t1[0]) / 2, (t0[1] + t1[1]) / 2, 0.9, DOG, 0.1); A.blob(c, (t0[0] + t1[0]) / 2, (t0[1] + t1[1]) / 2 - 0.5, 1.9, 1.8, DOG, { bias: 0.15 }); }
-    else A.limb(c, t0[0], t0[1], t1[0], t1[1], 1.3, DOG, 0.1);
-  }
-
-  function head(c, hx, hy, o) {
-    if (o.earUp && L.ears !== 'prick') ear(c, hx, hy, true);
-    if (L.ears === 'pom' && !o.away) A.blob(c, hx - 0.5, hy - 3.2, 2.6, 1.8, DOG, { bias: 0.2 }); // the poodle's topknot
-    A.blob(c, hx, hy, 4, 3.6, DOG, { bias: 0.1 });
-    if (!o.away) {
-      A.blob(c, hx + 3.6, hy + 1.4, 2.6, 1.7, L.muzzle, { bias: 0.25 });
-      if (L.face === 'mask') { A.box(c, L.chest, Math.round(hx), Math.round(hy), 3, 1); A.px(c, L.chest, Math.round(hx + 2), Math.round(hy - 2)); } // pale under the eye, a pale brow
-      if (L.face === 'blaze') { A.box(c, L.chest, Math.round(hx + 2), Math.round(hy - 3), 1, 3); A.box(c, L.coat[0], Math.round(hx), Math.round(hy - 1), 3, 1); }
-      A.px(c, 'ink', Math.round(hx + 6), Math.round(hy + 0.6));
-      if (o.shut) A.box(c, 'ink', Math.round(hx), Math.round(hy - 1), 2, 1); else A.px(c, 'ink', Math.round(hx + 1), Math.round(hy - 1));
-      if (o.mouth) { A.box(c, 'blood', Math.round(hx + 3), Math.round(hy + 3), 3, 1); A.px(c, L.coat[0], Math.round(hx + 5), Math.round(hy + 4)); }
-      if (!o.earUp || L.ears === 'prick') ear(c, hx, hy, o.earUp);
-    } else {
-      if (L.ears === 'prick' || L.ears === 'drop') { A.limb(c, hx - 2, hy - 2, hx - 2.5, hy - 5, 1.2, EAR, 0); A.limb(c, hx + 2, hy - 2, hx + 2.5, hy - 5, 1.2, EAR, 0); }
-      else { A.blob(c, hx - 3.4, hy + 0.5, 1.6, 2.6, EAR, { bias: 0.1 }); A.blob(c, hx + 3.4, hy + 0.5, 1.6, 2.6, EAR, { bias: 0.1 }); } // heavy ears hang either side
-      A.box(c, L.coat[0], Math.round(hx - 1), Math.round(hy + 1), 3, 1);
-    }
-  }
-  // A curled coat: the shadow key in small rings over the haunch, the back and the chest.
-  var CURLS = [[4, 12], [7, 11], [10, 12], [5, 15], [8, 14], [11, 15], [3, 14], [9, 10], [-1, -2], [1, 1], [-2, 2], [0, 4]];
-  function curls(c, cx, cy) {
-    for (var i = 0; i < CURLS.length; i++) {
-      var x = i < 8 ? CURLS[i][0] : cx + CURLS[i][0], y = i < 8 ? CURLS[i][1] : cy + CURLS[i][1];
-      A.px(c, L.coat[0], x, y); A.px(c, L.coat[2], x - 1, y - 1);
-    }
-  }
-  // Phase 86: a sitting dog built as one: the back sloping from the withers down to the rump,
-  // the haunch round over a folded hind leg with its paw forward on the floor, a deep chest,
-  // a neck up to the head, and both forelegs straight down to their paws (the far one a step
-  // darker, just behind). The boat's hull and the box sled's side hide the lower rows.
-  function sitting(c, o) {
-    var b = L.bulk, cx = o.cx || 16, cy = o.cy || 11, LEG = L.paleLegs ? L.muzzle : DOG, FARK = [DOG[0], DOG[0], DOG[1]];
-    tail(c, o.t0, o.t1);                                                                     // the tail
-    A.limb(c, 13.5, 18, 13.5, 13, 1.2 * b, FARK, 0);                                         // the far foreleg
-    A.box(c, DOG[0], 13, 18, 3, 1);
-    A.blob(c, 7.5, 14, 5.5 * b, 4.6 * b, DOG, { bias: -0.05 });                              // the haunch
-    A.limb(c, 6, 10.5, cx - 1, cy - 2.5, 3.6 * b, DOG, 0.05);                                 // the back, withers high
-    A.blob(c, cx, cy, 3.8 * b, 4.8 * b, DOG, { bias: 0.15 });                                 // the chest
-    A.limb(c, cx, cy - 3, o.hx - 1, o.hy + 1.5, 2.4 * b, DOG, 0.15);                          // the neck
-    A.box(c, L.chest, cx + 1, cy - 1, b > 1 ? 3 : 2, b > 1 ? 5 : 4);                          // the pale chest
-    if (L.curly) curls(c, cx, cy);
-    A.limb(c, 8.5, 16, 11, 18.4, 1.3, DOG, 0); A.box(c, DOG[1], 10, 18, 4, 2);                // the hind paw, forward
-    A.px(c, DOG[0], 13, 19);
-    if (o.leg) A.limb(c, o.leg[0], o.leg[1], o.leg[2], o.leg[3], 1.4, LEG, 0.1);
-    else { A.limb(c, 17, 13, 17, 18, 1.4, LEG, 0.1); A.box(c, LEG[1], 16, 18, 3, 2); A.px(c, LEG[0], 18, 19); } // the near foreleg and its paw
-    head(c, o.hx, o.hy, o);
-  }
-  var PAINTERS = {
-    idle: function (c) { sitting(c, { t0: [3, 12], t1: [1, 8], hx: 18, hy: 5 }); },
-    alert: function (c) { sitting(c, { t0: [3, 11], t1: [2, 5], hx: 18, hy: 4, earUp: true }); },
-    point: function (c) { sitting(c, { t0: [4, 11], t1: [0, 10], hx: 20, hy: 8, cx: 17, cy: 12, leg: [18, 13, 21, 12] }); },
-    look_down: function (c) {
-      sitting(c, { t0: [3, 12], t1: [1, 8], hx: 18, hy: 9, away: false, cx: 16, cy: 12 });
-      A.blob(c, 20, 12.5, 1.8, 2.4, DOG, { bias: 0.2 }); A.px(c, 'ink', 20, 15);
-    },
-    stare: function (c) { sitting(c, { t0: [3, 12], t1: [2, 9], hx: 17, hy: 5, away: true }); },
-    bark: function (c, f) { if (f) PAINTERS.alert(c); else sitting(c, { t0: [3, 11], t1: [2, 6], hx: 18, hy: 5, mouth: true }); },
-    pet: function (c, f) { sitting(c, { t0: [3, 11], t1: f ? [0, 12] : [2, 5], hx: 18, hy: 4, shut: true }); },
-    sleep: function (c, f) {
-      if (L.tail === 'feather') A.limb(c, 3, 16, 1, 13, 1.3, DOG, 0.1); else tail(c, [3, 16], [1, 13]);
-      A.blob(c, 11, 16 + (f ? 0.5 : 0), 9.5 * L.bulk, (3.5 - (f ? 0.5 : 0)) * L.bulk, DOG, { bias: 0.05 });
-      A.blob(c, 19, 15, 3.6, 2.8, DOG, { bias: 0.15 }); A.blob(c, 22, 16, 2, 1.4, L.muzzle, { bias: 0.25 });
-      A.px(c, 'ink', 23, 15); A.box(c, 'ink', 19, 14, 2, 1);
-      if (L.ears === 'prick') A.limb(c, 18, 13, 17, 10.5, 1.2, EAR, 0.1);
-      else if (L.ears === 'pom' || L.ears === 'heavy') A.blob(c, 16.5, 15, 1.7, 2.6, EAR, { bias: 0.1 });
-      else A.limb(c, 17, 13, 16, 16, 1.3, EAR, 0);
-    }
-  };
   // Paintings per breed (arts[look id]), each pose and frame on first use.
   var arts = {};
   function breed(lk) { return typeof lk === 'object' && lk ? lk : G.data.lookOf(G.data.looks.dogs, lk || (G.state.save && G.state.save.look ? G.state.save.look.dog : '')); }
@@ -113,7 +29,7 @@ G.scene.dog = (function () {
     var art = arts[B.id] || (arts[B.id] = {}), key = pose + f + (flip ? '<' : '');
     if (art[key]) return art[key];
     if (flip) return (art[key] = G.gfx.bake.flipped(img(pose, f, false, B), 'x'));
-    return (art[key] = G.gfx.bake.layer(W, H, function (c) { L = B; DOG = B.coat; EAR = B.ear; A.reset(); PAINTERS[pose](c, f); A.reset(); }));
+    return (art[key] = G.gfx.bake.layer(W, H, function (c) { A.reset(); paint(c, B, pose, f); A.reset(); }));
   }
   // Phase 47: paints every pose and frame of a breed, both ways. Returns the ms it took.
   function prebake(lk) {

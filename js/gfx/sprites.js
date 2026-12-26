@@ -118,38 +118,25 @@ G.gfx.sprites = (function () {
     pv40: '#821e2f', pv41: '#a26453', pv42: '#4f251e', pv43: '#3f111d', pv44: '#594d1b', pv45: '#4d2632', pv46: '#6b4445', pv47: '#bc070b',
     pv48: '#5e1527', pv49: '#595e62', pv50: '#341f29', pv51: '#61332c', pv52: '#994729', pv53: '#49411a', pv54: '#302914', pv55: '#63363c',
     pv56: '#6f5551', pv57: '#221c0e', pv58: '#7e4d47', pv59: '#33191a', pv60: '#4e2a60', pv61: '#3a1e29', pv62: '#771719', pv63: '#171119',
-    // Phase 124 (the rooms' people from the user's character sheet, js/gfx/people_art.js): the
-    // fisher's (pf), the dog's (pd) and Rusty's (pr) own short palettes. Interior keys only.
-    pf0: '#1f1a21', pf1: '#cf7445', pf2: '#f9b376', pf3: '#7c7230', pf4: '#5b2817', pf5: '#3e3c22',
-    pf6: '#af5125', pf7: '#f4a169', pf8: '#8f3e1f', pf9: '#471f12', pf10: '#70301c', pf11: '#80371d',
-    pf12: '#9e4621', pf13: '#b76034', pf14: '#240e08', pf15: '#65612c', pf16: '#eb8d56', pf17: '#34150d',
-    pf18: '#2f2d1b', pf19: '#c78a60', pf20: '#180c09', pf21: '#2d2938', pf22: '#1c1311', pf23: '#423a45',
-    pf24: '#4a4a26', pf25: '#555528', pd0: '#fbbe62', pd1: '#401b09', pd2: '#ac6029', pd3: '#ed953c',
-    pd4: '#351507', pd5: '#733915', pd6: '#e18335', pd7: '#fbb04f', pd8: '#57250b', pd9: '#ca722f',
-    pd10: '#f7a648', pd11: '#2b1105', pd12: '#d0924f', pd13: '#8e4b20', pr0: '#9d7557', pr1: '#423a46',
-    pr2: '#f7b678', pr3: '#fce0b7', pr4: '#f4cb98', pr5: '#1a0e0d', pr6: '#766f2d', pr7: '#605c28',
-    pr8: '#8e4623', pr9: '#622716', pr10: '#f7a061', pr11: '#882a1b', pr12: '#8f7f2f', pr13: '#372d1a',
-    pr14: '#d27242', pr15: '#241e27', pr16: '#b35f39', pr17: '#ec8a50', pr18: '#deb48b', pr19: '#c49a75',
-    pr20: '#c54124', pr21: '#322c39', pr22: '#4e4725', pr23: '#a7321f', pr24: '#564c53', pr25: '#26130e',
-    pr26: '#40170f', pr27: '#c47c25',
-    // Phase 127 (the other looks and breeds from the user's second sheet, js/gfx/people_art.js
-    // looks): the knit hat (pk), the rain hat (py), the headlamp (ph), the husky (pu), the St.
-    // Bernard (pb) and the curly dog (pc). Interior keys only.
-    pk0: '#583129', pk1: '#fad7b4', pk2: '#ac846a', pk3: '#9d5f33', pk4: '#465c58', pk5: '#966f58', pk6: '#d2996a', pk7: '#381b0c',
-    pk8: '#627c75', pk9: '#2e2119', pk10: '#693c25', pk11: '#2b150a', pk12: '#3b4c49', pk13: '#546c66', pk14: '#333b36', pk15: '#ebab7c',
-    pk16: '#815a3f', pk17: '#bf8353', pk18: '#7c4928', pk19: '#a9693b', pk20: '#582e16', pk21: '#8f552e', pk22: '#452418', pk23: '#f8be94',
-    py0: '#f7b141', py1: '#453a4a', py2: '#39221b', py3: '#915632', py4: '#db993f', py5: '#643b25', py6: '#ae6641', py7: '#7d492a',
-    py8: '#361a08', py9: '#b67428', py10: '#db9030', py11: '#432008', py12: '#c88430', py13: '#582e0d', py14: '#f8c161', py15: '#fbbb4f',
-    py16: '#4d2d20', py17: '#f1a83a', py18: '#d6865b', py19: '#e89d34', py20: '#794510', py21: '#2a1307', py22: '#a0631f', py23: '#c2754a',
-    ph0: '#2c140d', ph1: '#e8966f', ph2: '#5b4646', ph3: '#c15d3f', ph4: '#7e6562', ph5: '#8f382a', ph6: '#fdefd4', ph7: '#3e180d',
-    ph8: '#633928', ph9: '#794933', ph10: '#6a5352', ph11: '#772f23', ph12: '#a24130', ph13: '#4b3a40', ph14: '#3f2e31', ph15: '#b24d36',
-    ph16: '#c17d5c', ph17: '#f9bb92', ph18: '#564c5f', ph19: '#52291b', ph20: '#351e18', ph21: '#fce5bf', ph22: '#f5ad83', ph23: '#915738',
-    pu0: '#e0b394', pu1: '#452a20', pu2: '#7e655e', pu3: '#f7d4b5', pu4: '#59423c', pu5: '#321a12', pu6: '#caa184', pu7: '#725b56',
-    pu8: '#e57f64', pu9: '#68504b', pu10: '#b18b73', pu11: '#edc4a5', pu12: '#fcdec1', pu13: '#9b7562', pb0: '#fcdcbd', pb1: '#76452c',
-    pb2: '#402113', pb3: '#b65f2f', pb4: '#894f31', pb5: '#e7b690', pb6: '#33190c', pb7: '#9a6c4f', pb8: '#f5caa7', pb9: '#c56b35',
-    pb10: '#bd8a67', pb11: '#643b28', pb12: '#552e1d', pb13: '#a5542a', pb14: '#eb856b', pb15: '#d6a27c', pc0: '#371c10', pc1: '#fce1c6',
-    pc2: '#925c3e', pc3: '#814e33', pc4: '#d7a988', pc5: '#a57153', pc6: '#b88869', pc7: '#5f3521', pc8: '#e3b896', pc9: '#4a2819',
-    pc10: '#ebc2a0', pc11: '#fadabb', pc12: '#f1caa9', pc13: '#ce9778', pc14: '#f6d2b2', pc15: '#71412a',
+    // The boat's fisher and dog (js/gfx/boat_art.js, written by tools/art/people3d.py). Their own keys only.
+    bf0: '#4e4e29', bf1: '#44251c', bf2: '#986321', bf3: '#e0b696', bf4: '#b27353', bf5: '#375554', bf6: '#865720', bf7: '#8f6e5a', bf8: '#5a1f19', bf9: '#ee9f31', bf10: '#362c27', bf11: '#75412a',
+    bf12: '#822822', bf13: '#835340', bf14: '#a17a63', bf15: '#bc957c', bf16: '#cf845e', bf17: '#532f21', bf18: '#9e3d27', bf19: '#b97925', bf20: '#48726e', bf21: '#2e1a18', bf22: '#ffb238', bf23: '#574342',
+    bf24: '#655153', bf25: '#c24d2f', bf26: '#7b5f52', bf27: '#6d251d', bf28: '#a86f23', bf29: '#203135', bf30: '#945e45', bf31: '#633926', bf32: '#2d4445', bf33: '#953125', bf34: '#dd922d', bf35: '#406462',
+    bf36: '#754838', bf37: '#441815', bf38: '#a36a4a', bf39: '#905032', bf40: '#45373d', bf41: '#cb872b', bf42: '#784d1b', bf43: '#823321', bf44: '#b1452c', bf45: '#696a37',
+    bd0: '#d4833e', bd1: '#361f1b', bd2: '#68565a', bd3: '#d8b29a', bd4: '#9b7e72', bd5: '#553123', bd6: '#94592e', bd7: '#a5622f', bd8: '#504149', bd9: '#bd7b46', bd10: '#653a28', bd11: '#927368',
+    bd12: '#b36e36', bd13: '#82594a', bd14: '#b39383', bd15: '#d18f6d', bd16: '#f69947', bd17: '#72422a', bd18: '#b28872', bd19: '#bc937b', bd20: '#632f1e', bd21: '#221313', bd22: '#e29b5b', bd23: '#735e60',
+    bd24: '#814d30', bd25: '#e48e43', bd26: '#a34e29', bd27: '#924826', bd28: '#c47739', bd29: '#3f323b', bd30: '#cf8a51', bd31: '#823f24', bd32: '#49281d', bd33: '#c09e8b', bd34: '#eac2a6', bd35: '#64473d',
+    bd36: '#a67f6b', bd37: '#723620', bd38: '#b5592f', bd39: '#a7887b', bd40: '#5d4d53', bd41: '#cca690', bd42: '#9d633f', bd43: '#a86c4d', bd44: '#c26631', bd45: '#826962',
+    // The rooms' people (js/gfx/people_art.js, written by tools/art/people3d.py), 30 keys each. Interior keys only.
+    pf0: '#140b10', pf1: '#484728', pf2: '#d0835f', pf3: '#a6422a', pf4: '#5e3c2f', pf5: '#3c2424', pf6: '#363520', pf7: '#74743c', pf8: '#632a1b', pf9: '#2a1613', pf10: '#302835', pf11: '#ed966b', pf12: '#885742', pf13: '#482218', pf14: '#71301f', pf15: '#c95031', pf16: '#b87455', pf17: '#923a25', pf18: '#552518', pf19: '#57572e', pf20: '#72483a', pf21: '#241d29', pf22: '#676336', pf23: '#3a1c14', pf24: '#be4b2e', pf25: '#4e2f28', pf26: '#823422', pf27: '#a2664c', pf28: '#3f3440', pf29: '#b4472d',
+    pk0: '#140b10', pk1: '#6d3a24', pk2: '#d28762', pk3: '#a05936', pk4: '#47706d', pk5: '#2d4546', pk6: '#203035', pk7: '#5a4b41', pk8: '#724938', pk9: '#2a1715', pk10: '#343836', pk11: '#ed966b', pk12: '#a76c4d', pk13: '#562d1e', pk14: '#865841', pk15: '#dfb392', pk16: '#b98f74', pk17: '#ab8269', pk18: '#725a4d', pk19: '#8a6855', pk20: '#99745f', pk21: '#395959', pk22: '#84492d', pk23: '#5c3829', pk24: '#c17e5b', pk25: '#381e17', pk26: '#986447', pk27: '#cc9e7f', pk28: '#45261b', pk29: '#b37653',
+    py0: '#140b10', py1: '#ffb238', py2: '#7e4b31', py3: '#af6340', py4: '#3b3341', py5: '#3f2218', py6: '#251e2a', py7: '#6b4419', py8: '#976122', py9: '#211314', py10: '#3c2a2b', py11: '#ffc13d', py12: '#da902e', py13: '#5e3420', py14: '#985638', py15: '#f8a533', py16: '#ec9d32', py17: '#bb7a28', py18: '#6d3e29', py19: '#8a5921', py20: '#af7225', py21: '#2b2737', py22: '#7b4f1d', py23: '#523d37', py24: '#d0892b', py25: '#301a17', py26: '#a26923', py27: '#c68229', py28: '#502b1c', py29: '#e3972f',
+    ph0: '#140b10', ph1: '#614d53', ph2: '#b57254', ph3: '#832824', ph4: '#42241d', ph5: '#492e2e', ph6: '#262234', ph7: '#724335', ph8: '#705a5f', ph9: '#23171c', ph10: '#382e3b', ph11: '#ffffe6', ph12: '#962f28', ph13: '#4f404c', ph14: '#712320', ph15: '#fde0b0', ph16: '#ec966b', ph17: '#9e624b', ph18: '#4e1819', ph19: '#601d1d', ph20: '#6d3624', ph21: '#32242a', ph22: '#5e3327', ph23: '#53291d', ph24: '#ac352b', ph25: '#391816', ph26: '#86503e', ph27: '#bf9f84', ph28: '#433641', ph29: '#d0835f',
+    pd0: '#140b10', pd1: '#e08b42', pd2: '#a0683c', pd3: '#ba7a45', pd4: '#764524', pd5: '#845533', pd6: '#231516', pd7: '#bb6d32', pd8: '#c68248', pd9: '#442a1f', pd10: '#794c2c', pd11: '#ffb66c', pd12: '#e29b5c', pd13: '#995a2d', pd14: '#bf7539', pd15: '#ffa64e', pd16: '#f89b49', pd17: '#d58440', pd18: '#a46230', pd19: '#ae6933', pd20: '#cb7c3c', pd21: '#5e351f', pd22: '#ae7140', pd23: '#935e38', pd24: '#e2944e', pd25: '#6a3f24', pd26: '#d18c51', pd27: '#ec9345', pd28: '#8a5028', pd29: '#f2a662',
+    pu0: '#140b10', pu1: '#715f66', pu2: '#edc4aa', pu3: '#b29284', pu4: '#473a44', pu5: '#594952', pu6: '#1f1215', pu7: '#9b5550', pu8: '#8f756f', pu9: '#322832', pu10: '#50424b', pu11: '#ffe9c5', pu12: '#caa793', pu13: '#6c595e', pu14: '#876d69', pu15: '#fcd2b5', pu16: '#e1baa3', pu17: '#ba9989', pu18: '#7b676f', pu19: '#987c74', pu20: '#a1847a', pu21: '#3a2e39', pu22: '#7c6563', pu23: '#625158', pu24: '#d1ad99', pu25: '#40343f', pu26: '#ab8c80', pu27: '#c3a08e', pu28: '#594441', pu29: '#d8b39d',
+    pb0: '#140b10', pb1: '#bc5b31', pb2: '#f4c8ab', pb3: '#a38478', pb4: '#683220', pb5: '#773923', pb6: '#201215', pb7: '#944729', pb8: '#95786e', pb9: '#401f17', pb10: '#6e5655', pb11: '#ffdebf', pb12: '#cda792', pb13: '#885b4a', pb14: '#a36b54', pb15: '#fdd2b5', pb16: '#e7bda3', pb17: '#cd673a', pb18: '#9d583c', pb19: '#a9512c', pb20: '#c29c88', pb21: '#57291b', pb22: '#b98066', pb23: '#854025', pb24: '#d88d69', pb25: '#724639', pb26: '#b29081', pb27: '#dab39b', pb28: '#856963', pb29: '#e8a987',
+    pc0: '#140b10', pc1: '#532f22', pc2: '#d6af97', pc3: '#9b6a57', pc4: '#765d55', pc5: '#73422d', pc6: '#231415', pc7: '#844b33', pc8: '#917366', pc9: '#351e18', pc10: '#553a32', pc11: '#fcd2b5', pc12: '#ae8e80', pc13: '#633928', pc14: '#795443', pc15: '#e7bfa6', pc16: '#c7a28b', pc17: '#a48373', pc18: '#6c534d', pc19: '#80655b', pc20: '#8a6d60', pc21: '#432c27', pc22: '#876150', pc23: '#5f4945', pc24: '#b99887', pc25: '#43261d', pc26: '#9b7b6c', pc27: '#b08c75', pc28: '#694537', pc29: '#bd987e',
+    pr0: '#140b10', pr1: '#282030', pr2: '#e6b596', pr3: '#a58775', pr4: '#7c763b', pr5: '#5e3025', pr6: '#491c17', pr7: '#895145', pr8: '#952e27', pr9: '#382f40', pr10: '#4c4927', pr11: '#ffe1ca', pr12: '#c0a196', pr13: '#681f1d', pr14: '#957b78', pr15: '#fcd0ad', pr16: '#dc8965', pr17: '#b46e56', pr18: '#7d2a24', pr19: '#7c6261', pr20: '#b39184', pr21: '#4f4051', pr22: '#94775d', pr23: '#6a6636', pr24: '#ceada0', pr25: '#3c2f22', pr26: '#ae382d', pr27: '#cda286', pr28: '#5e572f', pr29: '#dfbcad',
     // Phase 70 (real fish, PLAN_SPECIES.md 3.5): each species' body ramp, back (dark) to belly
     // (pale), six keys; shared fin ramps (ray, root, membrane, edge); eyes. Fish keys only:
     // shift() never picks them, so no earlier sprite changes colour.
@@ -264,7 +251,7 @@ G.gfx.sprites = (function () {
   ('panel_deep panel panel_mid panel_hi panel_lit mustard_dark mustard mustard_hi mustard_lit orange_dark orange orange_hi orange_lit ' +
    'olive_dark olive olive_hi olive_lit pink_dark pink pink_hi pink_lit lav_dark lav lav_hi lav_lit crt_dark crt crt_hi crt_glow ' +
    'chrome_dark chrome chrome_hi chrome_lit brick_dark brick brick_hi leaf_deep leaf_dark leaf leaf_hi leaf_lit sun_dark sun sun_hi sun_lit ' +
-   'vinyl vinyl_hi neon_pink neon_pink_hi ivory denim_lit outline cedar_deep cedar_dark cedar cedar_mid cedar_hi cedar_lit cedar_glow pf0 pf1 pf2 pf3 pf4 pf5 pf6 pf7 pf8 pf9 pf10 pf11 pf12 pf13 pf14 pf15 pf16 pf17 pf18 pf19 pf20 pf21 pf22 pf23 pf24 pf25 pd0 pd1 pd2 pd3 pd4 pd5 pd6 pd7 pd8 pd9 pd10 pd11 pd12 pd13 pr0 pr1 pr2 pr3 pr4 pr5 pr6 pr7 pr8 pr9 pr10 pr11 pr12 pr13 pr14 pr15 pr16 pr17 pr18 pr19 pr20 pr21 pr22 pr23 pr24 pr25 pr26 pr27 pk0 pk1 pk2 pk3 pk4 pk5 pk6 pk7 pk8 pk9 pk10 pk11 pk12 pk13 pk14 pk15 pk16 pk17 pk18 pk19 pk20 pk21 pk22 pk23 py0 py1 py2 py3 py4 py5 py6 py7 py8 py9 py10 py11 py12 py13 py14 py15 py16 py17 py18 py19 py20 py21 py22 py23 ph0 ph1 ph2 ph3 ph4 ph5 ph6 ph7 ph8 ph9 ph10 ph11 ph12 ph13 ph14 ph15 ph16 ph17 ph18 ph19 ph20 ph21 ph22 ph23 pu0 pu1 pu2 pu3 pu4 pu5 pu6 pu7 pu8 pu9 pu10 pu11 pu12 pu13 pb0 pb1 pb2 pb3 pb4 pb5 pb6 pb7 pb8 pb9 pb10 pb11 pb12 pb13 pb14 pb15 pc0 pc1 pc2 pc3 pc4 pc5 pc6 pc7 pc8 pc9 pc10 pc11 pc12 pc13 pc14 pc15 pv0 pv1 pv2 pv3 pv4 pv5 pv6 pv7 pv8 pv9 pv10 pv11 pv12 pv13 pv14 pv15 pv16 pv17 pv18 pv19 pv20 pv21 pv22 pv23 pv24 pv25 pv26 pv27 pv28 pv29 pv30 pv31 pv32 pv33 pv34 pv35 pv36 pv37 pv38 pv39 pv40 pv41 pv42 pv43 pv44 pv45 pv46 pv47 pv48 pv49 pv50 pv51 pv52 pv53 pv54 pv55 pv56 pv57 pv58 pv59 pv60 pv61 pv62 pv63').split(' ').forEach(function (k) { INTERIOR[k] = true; });
+   'vinyl vinyl_hi neon_pink neon_pink_hi ivory denim_lit outline cedar_deep cedar_dark cedar cedar_mid cedar_hi cedar_lit cedar_glow pv0 pv1 pv2 pv3 pv4 pv5 pv6 pv7 pv8 pv9 pv10 pv11 pv12 pv13 pv14 pv15 pv16 pv17 pv18 pv19 pv20 pv21 pv22 pv23 pv24 pv25 pv26 pv27 pv28 pv29 pv30 pv31 pv32 pv33 pv34 pv35 pv36 pv37 pv38 pv39 pv40 pv41 pv42 pv43 pv44 pv45 pv46 pv47 pv48 pv49 pv50 pv51 pv52 pv53 pv54 pv55 pv56 pv57 pv58 pv59 pv60 pv61 pv62 pv63').split(' ').forEach(function (k) { INTERIOR[k] = true; });
 
   // The dusk ceiling: keys whose prefix marks them as sky or water may not be brighter than dusk_high.
   var CEILING_KEY = 'dusk_high';

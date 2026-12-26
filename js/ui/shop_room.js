@@ -77,7 +77,7 @@ G.ui.shopRoom = (function () {
   // Places in the picture (room px), from tools/art/shop_room.py.
   var LAMP = [164, 131], DESK = [453, 122], LAVA = [132, 60], TANK = [45, 182], MUG = [472, 134], HEARTH = [228, 168];
   var WIN2 = [357, 28, 34, 27];                               // the east window's glass, for the figure on the far shore
-  var RUSTY_X = GX + RUSTY[0] * T + (T >> 1), RUSTY_TOP = 94;  // his head and shoulders over the counter
+  var RUSTY_X = GX + RUSTY[0] * T + (T >> 1), RUSTY_TOP = 91;  // his head and shoulders over the counter
 
   // ---- The picture --------------------------------------------------------------------------
   var CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/';
@@ -152,9 +152,6 @@ G.ui.shopRoom = (function () {
     K.glow(ctx, ox + DESK[0], oy + DESK[1], 20, 'lamp_glow', 0.03 + 0.06 * n);
     K.glow(ctx, ox + LAVA[0], oy + LAVA[1], 12, 'orange_lit', 0.03 + 0.05 * n + 0.01 * Math.sin(t * 0.8));
     K.glow(ctx, ox + TANK[0], oy + TANK[1], 22, 'crt_glow', 0.02 + 0.04 * n);
-    var fq = Math.floor(t * 10) / 10, fk = 0.012 * Math.sin(fq * 13) + 0.008 * Math.sin(fq * 7.7);   // the fire's light, unsteady
-    K.glow(ctx, ox + HEARTH[0], oy + HEARTH[1] + 34, 52, 'flame', 0.03 + 0.03 * n + fk);
-    K.glow(ctx, ox + HEARTH[0], oy + HEARTH[1], 22, 'signal_amber', 0.05 + 0.03 * n + fk);
     if (n > 0.3) {                                                                                 // dust in the lamplight
       ctx.fillStyle = P.fog_light; ctx.globalAlpha = 0.4 * n;
       for (i = 0; i < 11; i++) { var a = t * (0.05 + i * 0.011) + i * 2.1, r = 10 + (i * 7) % 34; ctx.fillRect(Math.round(ox + LAMP[0] + 20 + Math.cos(a) * r * 1.1), Math.round(oy + LAMP[1] + 20 + Math.sin(a * 1.3) * r * 0.8), 1, 1); }
@@ -248,8 +245,8 @@ G.ui.shopRoom = (function () {
   // The hearth's fire, drawn on the fireplace itself: tongues rising and falling ten times a
   // second, tallest in the middle, and embers along the logs.
   var FIRE = [217, 176];                                       // the fire's west end and foot
-  function drawFire(ctx, t, ox, oy) {
-    var tq = Math.floor(t * 10) / 10, k, x, h;
+  function drawFire(ctx, t, n, ox, oy) {
+    var tq = Math.floor(t * 10) / 10, k, x, h, fk = 0.012 * Math.sin(tq * 13) + 0.008 * Math.sin(tq * 7.7);
     for (k = 0; k < 8; k++) {
       x = ox + FIRE[0] + k * 3; h = 3 + Math.round((3.5 - Math.abs(k - 3.5)) * 1.7 + 1.6 * Math.sin(tq * 5.3 + k * 1.9) + 1.1 * Math.sin(tq * 9.1 + k * 0.8));
       if (h < 2) h = 2;
@@ -258,6 +255,9 @@ G.ui.shopRoom = (function () {
       if (k > 1 && k < 6) { ctx.fillStyle = P.lamp_glow; ctx.fillRect(x + (k & 1), oy + FIRE[1] - 2 - (h >> 2), 1, 1 + (h >> 2)); }
     }
     for (k = 0; k < 9; k++) { ctx.fillStyle = P[Math.sin(tq * 6 + k * 2.3) > 0 ? 'signal_amber' : 'rust_hi']; ctx.fillRect(ox + FIRE[0] - 1 + k * 3, oy + FIRE[1], 2, 1); }
+    // Its light, unsteady, on the stones and the rug: under whoever stands before it.
+    K.glow(ctx, ox + HEARTH[0], oy + HEARTH[1] + 34, 52, 'flame', 0.03 + 0.03 * n + fk);
+    K.glow(ctx, ox + HEARTH[0], oy + HEARTH[1], 22, 'signal_amber', 0.05 + 0.03 * n + fk);
   }
   // The grizzly's glass eyes catch the fire: a slow glint, and every so often they are only dark.
   var EYES = [[310, 103], [315, 105]];
@@ -298,7 +298,7 @@ G.ui.shopRoom = (function () {
       var id = order[bi + 1]; order[bi] = 1e9 + 1;
       if (id < 100) {
         ctx.drawImage(props[id].img, ox + props[id].x, oy + props[id].y);
-        if (props[id].id === 'fire') drawFire(ctx, t, ox, oy);
+        if (props[id].id === 'fire') drawFire(ctx, t, env ? env.night : 0, ox, oy);
         else if (props[id].id === 'bear') drawEyes(ctx, t, env ? env.night : 0, ox, oy);
       }
       else if (id === 100) { var rs = R.sprite('rusty', rusty.face, rusty.fr); ctx.drawImage(rs, ox + RUSTY_X - (rs.width >> 1), oy + RUSTY_TOP); }

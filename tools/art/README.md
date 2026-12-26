@@ -1,17 +1,15 @@
 # tools/art: the user's pictures into palette-keyed data (Phases 124-128)
 
-The rooms' people (`js/gfx/people_art.js`) and the bait shop (`js/gfx/shop_art.js`) are the
-user's own pictures (`ref/people_sheet.webp`, `ref/shop.png`), sampled to the game's size and
-held to short palettes of their own. These Python scripts made them; they are not part of the
-game and need Python 3 with numpy and Pillow. Run them from this folder.
+The people are low-poly models since 2026-12-26: `python3 people3d.py` (from any folder; needs numpy
+and Pillow) models, lights and draws the four fishers, the four dogs and Rusty for the rooms
+(`js/gfx/people_art.js`) and the fishers and dogs for the boat (`js/gfx/boat_art.js`), and writes
+their keys into `js/gfx/sprites.js`. Give it a file name for a preview only. To change someone, edit
+their entry in PEOPLE, DOGS or RUSTY; the shapes are in `person`, `head`, `dog` and the hats.
 
-People (the fisher, the golden puppy, Rusty, four sides each):
-
-```bash
-python3 extract.py      # the sheet's 12 drawings sampled cell by cell to the rooms' size (fisher 53 px tall)
-python3 km.py           # each character held to its own palette (k-means: 26, 14, 28 keys)
-python3 export.py       # people_art.js (rows, keys, roles, levels) and pal.txt (the pf*, pd*, pr* keys)
-```
+The scripts and pictures below made the earlier people, the bait shop and the cabin (the user's own
+pictures, sampled to the game's size and held to short palettes). They are not part of the game and
+need Python 3 with numpy and Pillow; run them from this folder. `extract*.py`, `km*.py` and
+`export*.py` (the first people, from `ref/people_sheet*.webp`) no longer apply.
 
 The shop (384×340, 64 keys):
 
