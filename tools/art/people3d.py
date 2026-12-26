@@ -47,7 +47,7 @@ def flipx(F): return [((q * [-1, 1, 1])[::-1], (r * [-1, 1, 1])[::-1], c) for q,
 
 # ---- the renderer: orthographic from above, a z-buffer, one shade a face, a worn texture in the grain of a 64-pixel map
 def render(F, face, W, H, foot, pitch=math.degrees(PITCH), line=True, cx=None, lit=None):
-    lit = LIGHT if lit is None else lit
+    dusk = lit is not None; lit = lit if dusk else LIGHT; amb, sun = (DUSK_A, DUSK_S) if dusk else (AMB, SUN)
     yaw = {'down': 0, 'right': 90, 'up': 180, 'left': 270}.get(face, face); M = rot('y', yaw); P = rot('x', pitch); cx = W / 2 if cx is None else cx
     C = np.zeros((H * SS, W * SS, 3)); Z = np.full((H * SS, W * SS), -1e9); A = np.zeros((H * SS, W * SS), bool)
     for q, r, col in F:
@@ -57,7 +57,7 @@ def render(F, face, W, H, foot, pitch=math.degrees(PITCH), line=True, cx=None, l
             i = (0, t, t + 1); n = np.cross(v[t] - v[0], v[t + 1] - v[0]); ln = np.linalg.norm(n)
             if ln < 1e-9: continue
             n = n / ln; n = n if n[2] > 0 else -n; nw = P.T @ n                  # back to the room, where the light is
-            sh = AMB + SUN * max(0, float(nw @ lit)) + .10 * max(0, nw[1]); X, Y, z = sx[list(i)], sy[list(i)], v[list(i), 2]; R = r[list(i)]
+            sh = amb + sun * (round(max(0, float(nw @ lit)) * 4) / 4 if dusk else max(0, float(nw @ lit))) + .10 * max(0, nw[1]); X, Y, z = sx[list(i)], sy[list(i)], v[list(i), 2]; R = r[list(i)]
             x0, x1 = max(0, int(X.min())), min(W * SS, int(X.max()) + 2); y0, y1 = max(0, int(Y.min())), min(H * SS, int(Y.max()) + 2)
             if x1 <= x0 or y1 <= y0: continue
             D = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
@@ -70,10 +70,17 @@ def render(F, face, W, H, foot, pitch=math.degrees(PITCH), line=True, cx=None, l
             base = np.asarray(col(rp) if callable(col) else col, float)
             h = np.sin(np.floor(rp[:, 0] / 1.3) * 12.99 + np.floor(rp[:, 1] / 1.3) * 78.2 + np.floor(rp[:, 2] / 1.3) * 37.7) * 43758.5; h = h - np.floor(h)
             wy = (a * w[i[0], 1] + b * w[i[1], 1] + c * w[i[2], 1])[m]
-            C[y0:y1, x0:x1][m] = base * sh * (.955 + .09 * h[:, None]) * (.86 + .14 * np.clip(wy / 26, 0, 1))[:, None]
+            C[y0:y1, x0:x1][m] = base * sh * (1 if dusk else .955 + .09 * h[:, None]) * (.86 + .14 * np.clip(wy / 26, 0, 1))[:, None]
             Z[y0:y1, x0:x1][m] = zz[m]; A[y0:y1, x0:x1] |= m
     k = A.reshape(H, SS, W, SS).mean((1, 3)); s = (C * A[..., None]).reshape(H, SS, W, SS, 3).sum((1, 3)) / np.maximum(1, A.reshape(H, SS, W, SS).sum((1, 3)))[..., None]
+    if dusk:                                                      # out on the water: each pixel one of its own colours, never a blend
+        X = C.reshape(H, SS, W, SS, 3).transpose(0, 2, 1, 3, 4).reshape(H, W, -1, 3); M = A.reshape(H, SS, W, SS).transpose(0, 2, 1, 3).reshape(H, W, -1)
+        for y in range(H):
+            for x in range(W):
+                if M[y, x].any(): q = X[y, x][M[y, x]]; s[y, x] = q[((q - np.median(q, 0)) ** 2).sum(1).argmin()]
+        g = s @ [.3, .59, .11]; s = (g[..., None] + (s - g[..., None]) * .88)                     # quieter, as the shore's own colours are
     on = k >= .45; o = np.zeros_like(on); o[1:] |= on[:-1]; o[:-1] |= on[1:]; o[:, 1:] |= on[:, :-1]; o[:, :-1] |= on[:, 1:]; o &= ~on
+    if dusk: return s.clip(0, 255), on
     w9 = on.astype(float); q = s * w9[..., None]; b = q.copy(); c9 = w9.copy()
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): b += np.roll(q, (dy, dx), (0, 1)); c9 += np.roll(w9, (dy, dx), (0, 1))
     s = (s + .55 * (s - b / np.maximum(1, c9)[..., None])).clip(0, 255)                            # the small things kept sharp
@@ -268,6 +275,7 @@ FIG['rusty'] = ('rusty', 50, 68, 62, {d: ([person(RUSTY), person(RUSTY, lids=Tru
 # ---- the boat's figures (js/scene/fisher.js, js/scene/dog.js), in the view's half pixels, seen from
 # the side with a little of the front: the fisher's body and head (ahead, down, back) in 20x26, his
 # arms drawn by the game on their joints; the dog's poses in 24x20.
+DUSK_A, DUSK_S = np.array([.40, .36, .52]), np.array([.66, .56, .45])      # the water's dusk: a violet shade, a low warm light, in steps
 SIDE, LOW = 62, 7; DAY = np.array([-.18, .72, .67])
 def boatman(L):
     c = L['coat']; B = loft([(0, 6.6, 5.6, .4), (3, 6.9, 6.0, .4), (8.5, 6.5, 5.8, .4), (12.2, 5.6, 4.8, .42), (14.2, 3.4, 3.2, .45)], c)
@@ -279,6 +287,7 @@ def boatman(L):
 DP = {'idle': [{}], 'alert': [dict(ht=-20, hy_=1.6, tl=26)], 'point': [dict(ht=4, hy_=-2.5, hz_=3.4, paw=True, tl=6)], 'look_down': [dict(ht=38, hy_=-1.5, hz_=2.6)],
       'stare': [dict(ht=-6, hw=95)], 'bark': [dict(ht=-14, bark=True, tl=14), dict(ht=-24, hy_=1.4, tl=26)], 'pet': [dict(ht=-22, shut=True, wag=24, tl=20), dict(ht=-18, shut=True, wag=-24, tl=8)]}
 def boatdog(B):
+    B = {k: v for k, v in B.items() if k != 'eye'}                 # a pale eye is a stray pixel at this size
     k = .55; out = {p: [render(scale(dog(B, 3, **q), k), SIDE + 12, 24, 20, 19.6, LOW, False, 12.4, DAY) for q in v] for p, v in DP.items()}
     out['sleep'] = [render(scale(dogsleep(B, b), k), SIDE + 12, 24, 20, 19.4, LOW, False, 11, DAY) for b in (0, .9)]; return out
 
@@ -346,7 +355,7 @@ G.gfx.peopleArt = {
     at = next(i for i, t in enumerate(L) if re.match(r'\s+' + fam + ':', t)); keep = [t for t in L[:at] if t != MARK]; rest = [t for t in L[at:] if not re.match(r'\s+' + fam + ':', t)]
     s = '\n'.join(keep + [MARK] + pal + rest); i = s.index('INTERIOR'); tail_ = re.sub(r' ' + fam + r"(?=[ '])", '', s[i:]); names = ' '.join('%s%d' % (q, j) for q in PRE.values() for j in range(N))
     s = s[:i] + tail_.replace(" pv63 ", " pv63 " + names + ' ', 1); open(p, 'w', newline='').write(s); print('written')
-    # ---- the boat's set: 46 keys the fishers share, 46 the dogs; the arms' coat and skin off the drawings
+    # ---- the boat's set: 34 keys the fishers share, 30 the dogs; the arms' coat and skin off the drawings
     def means(X, N, seed):
         u, n = np.unique(X.round() // 3, axis=0, return_counts=True); u = u * 3 + 1; w = n ** .5; rng = np.random.default_rng(seed); K = [u[np.argmax(n)]]
         for _ in range(N - 1): d2 = np.min(((u[:, None] - np.array(K)[None]) ** 2).sum(2), 1) * w; K.append(u[rng.choice(len(u), p=d2 / d2.sum())])
@@ -356,7 +365,7 @@ G.gfx.peopleArt = {
             for j in range(N):
                 if (l == j).any(): K[j] = (u[l == j] * w[l == j, None]).sum(0) / w[l == j].sum()
         return K.round().clip(0, 255).astype(int)
-    PF = means(np.concatenate([c[a] for v in BM.values() for c, a in v]), 46, 3); PD = means(np.concatenate([c[a] for v in BD.values() for q in v.values() for c, a in q]), 46, 3)
+    PF = means(np.concatenate([c[a] for v in BM.values() for c, a in v]), 34, 3); PD = means(np.concatenate([c[a] for v in BD.values() for q in v.values() for c, a in q]), 30, 3)
     def text(c, a, K): q = ((c[:, :, None] - K[None, None]) ** 2).sum(3).argmin(2); return '[' + ', '.join("'%s'" % ''.join(CH[q[y, x]] if a[y, x] else '.' for x in range(c.shape[1])) for y in range(c.shape[0])) + ']'
     def ramp(X, K, pre):                                          # dark to light, four keys of what X is painted in
         lum = X @ [.3, .59, .11]; return '[' + ', '.join("'%s%d'" % (pre, ((K - X[np.abs(lum - np.quantile(lum, t)).argmin()]) ** 2).sum(1).argmin()) for t in (.04, .32, .6, .8)) + ']'
@@ -382,9 +391,9 @@ G.gfx.boatArt = {
 %s
   }
 };
-""" % (', '.join("'bf%d'" % j for j in range(46)), ', '.join("'bd%d'" % j for j in range(46)), ',\n'.join(fs), ',\n'.join(ds))
+""" % (', '.join("'bf%d'" % j for j in range(34)), ', '.join("'bd%d'" % j for j in range(30)), ',\n'.join(fs), ',\n'.join(ds))
     open(os.path.join(ROOT, 'js/gfx/boat_art.js'), 'w', newline='\n').write(js)
     M2 = "    // The boat's fisher and dog (js/gfx/boat_art.js, written by tools/art/people3d.py). Their own keys only."
     L = [t for t in open(p, newline='').read().split('\n') if t != M2 and not re.match(r'\s+b[fd]\d+:', t)]; at = L.index(MARK)
-    L[at:at] = [M2] + ['    ' + ' '.join("%s%d: '#%02x%02x%02x'," % ((q, j) + tuple(K[j])) for j in range(i, min(46, i + 12))) for q, K in (('bf', PF), ('bd', PD)) for i in range(0, 46, 12)]
-    s = '\n'.join(L); i = s.index('INTERIOR'); s = s[:i] + re.sub(r" b[fd]\d+(?=[ '])", '', s[i:]).replace(" pv63 ", " pv63 " + ' '.join('%s%d' % (q, j) for q in ('bf', 'bd') for j in range(46)) + ' ', 1); open(p, 'w', newline='').write(s)
+    L[at:at] = [M2] + ['    ' + ' '.join("%s%d: '#%02x%02x%02x'," % ((q, j) + tuple(K[j])) for j in range(i, min(len(K), i + 12))) for q, K in (('bf', PF), ('bd', PD)) for i in range(0, len(K), 12)]
+    s = '\n'.join(L); i = s.index('INTERIOR'); s = s[:i] + re.sub(r" b[fd]\d+(?=[ '])", '', s[i:]).replace(" pv63 ", " pv63 " + ' '.join('%s%d' % (q, j) for q, m in (('bf', 34), ('bd', 30)) for j in range(m)) + ' ', 1); open(p, 'w', newline='').write(s)
