@@ -74,12 +74,14 @@ def render(F, face, W, H, foot, pitch=math.degrees(PITCH), line=True, cx=None, l
             Z[y0:y1, x0:x1][m] = zz[m]; A[y0:y1, x0:x1] |= m
     k = A.reshape(H, SS, W, SS).mean((1, 3)); s = (C * A[..., None]).reshape(H, SS, W, SS, 3).sum((1, 3)) / np.maximum(1, A.reshape(H, SS, W, SS).sum((1, 3)))[..., None]
     on = k >= .45; o = np.zeros_like(on); o[1:] |= on[:-1]; o[:-1] |= on[1:]; o[:, 1:] |= on[:, :-1]; o[:, :-1] |= on[:, 1:]; o &= ~on
-    s = s.clip(0, 255)
+    w9 = on.astype(float); q = s * w9[..., None]; b = q.copy(); c9 = w9.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): b += np.roll(q, (dy, dx), (0, 1)); c9 += np.roll(w9, (dy, dx), (0, 1))
+    s = (s + .55 * (s - b / np.maximum(1, c9)[..., None])).clip(0, 255)                            # the small things kept sharp
     if not line: return s, on
     s[o] = INK; return s, on | o
 
 # ---- colours, muted to the rooms
-SKIN = (214, 162, 128); TAN = (160, 106, 78); BOOT = (112, 60, 36); DARK = (34, 22, 26); CREAM = (222, 202, 170); DENIM = (72, 76, 106)
+SKIN = (214, 162, 128); TAN = (160, 106, 78); BOOT = (90, 54, 38); DARK = (34, 22, 26); CREAM = (222, 202, 170); DENIM = (72, 76, 106)
 def sh(c, k): return tuple(min(255, v * k) for v in c)
 def plaid(a, b, s=3.4):
     a, b = np.array(a, float), np.array(b, float)
@@ -89,22 +91,41 @@ def plaid(a, b, s=3.4):
 
 # ---- a person, about 51 tall and a little under three heads high: long in the coat and the arm, the
 # shoulders low, the head carried forward. Facing +z; st: 0 standing, 1 and 2 the two strides
+def cloth(L):
+    base, st, cut = L['coat'], L.get('strap'), L.get('hem', 14.5)
+    def f(p):
+        c = base(p) if callable(base) else np.broadcast_to(np.array(base, float), p.shape).copy(); x, y, z = p.T
+        k = np.where(y < cut + .1, .72, 1.0) * np.where(np.abs(y - 26.2 - .25 * np.abs(x)) < .45, .74, 1) * np.where((np.abs(np.abs(x) - 5.0) < .4) & (y < 26), .84, 1)
+        if L.get('knit'): k = k * (1 - .12 * (np.floor(y / 1.1) % 2))
+        if L.get('quilt'): k = k * np.where(np.abs((y - cut) % 3.6 - .3) < .45, .76, 1)
+        c = c * k[:, None]
+        if st is not None: m = np.abs(x * .78 + (y - 23.0) * np.where(z > 0, .62, .62)) < 1.0; c = np.where(m[:, None], np.array(st, float), c)
+        return c
+    return f
 def person(L, st=0, armr=None, arml=None, extra=None, lids=False):
     sw = {0: 0, 1: 1, 2: -1}[st]; F = []; coat, wide, deep = L['coat'], L.get('wide', 1), L.get('deep', 1); hem = L.get('hem', 14.5)
     arm = L.get('sleeve', coat); belly = L.get('belly', 0)
     for s in (-1, 1):                                                # the legs, boots to the shin
         g = loft([(4, 2.3, 2.7, .4), (9.5, 2.6, 3.0, .4), (17.0, 2.9, 3.4, .45)], L['trousers'])
-        g += loft([(0, 2.7, 4.3, .4, 0, 1.3), (1.8, 2.7, 4.1, .45, 0, 1.1), (3.2, 2.5, 2.8, .4, 0, .1), (6.4, 2.8, 3.1, .4)], L.get('boots', BOOT))
+        bt = L.get('boots', BOOT); g += loft([(0, 2.85, 4.5, .4, 0, 1.3), (.9, 2.85, 4.5, .4, 0, 1.3)], sh(bt, .42), j=.3)
+        g += loft([(.9, 2.7, 4.3, .4, 0, 1.3), (2.0, 2.7, 4.0, .45, 0, 1.1), (3.3, 2.5, 2.8, .4, 0, .1), (5.5, 2.7, 3.0, .4)], lambda p, b=bt: np.array(b, float) * np.where((p[:, 2] > 4.0) & (p[:, 1] < 2.6), 1.28, np.where((np.abs(p[:, 0]) < .8) & (p[:, 2] > 1.5) & (np.floor(p[:, 1] / .8) % 2 == 0), 1.7, 1))[:, None])
+        g += loft([(5.3, 3.0, 3.3, .4), (6.7, 3.0, 3.3, .4)], sh(bt, 1.3), j=.3)
         F += move(turn(g, 'x', -25 * sw * s, (0, 16.5, 0)), x=s * 3.3 * wide)
-    F += loft([(hem - 1.5, 7.3 * wide, 6.1 * deep, .38), (hem + 1.5, 6.9 * wide, 5.7 * deep + belly * .7, .45, 0, belly * .35), (21.5, 6.3 * wide, 4.9 * deep + belly, .45, 0, belly * .5), (27, 6.9 * wide, 5.0 * deep, .45, 0, .3), (30.2, 5.6 * wide, 4.2 * deep, .5, 0, .6), (32.2, 2.9, 2.9, .5, 0, 1.0)], coat)
+    F += loft([(hem - 1.5, 7.3 * wide, 6.1 * deep, .38), (hem + 1.5, 6.9 * wide, 5.7 * deep + belly * .7, .45, 0, belly * .35), (21.5, 6.3 * wide, 4.9 * deep + belly, .45, 0, belly * .5), (27, 6.9 * wide, 5.0 * deep, .45, 0, .3), (30.2, 5.6 * wide, 4.2 * deep, .5, 0, .6), (32.2, 2.9, 2.9, .5, 0, 1.0)], coat if L.get('plain') else cloth(L))
     F += loft([(31, 2.5, 2.6, .5, 0, 1.0), (34.5, 2.4, 2.5, .5, 0, 1.4)], sh(L['skin'], .7))                          # the neck, in the head's shadow
     if L.get('zip'): F += quad([(-.5, hem, 5.9 * deep), (.5, hem, 5.9 * deep), (.5, 29, 5.6 * deep), (-.5, 29, 5.6 * deep)], L['zip'])
+    for y in L.get('buttons', ()): F += quad([(-.15, y, 6.1 * deep), (1.15, y, 6.1 * deep), (1.15, y + 1.2, 6.05 * deep), (-.15, y + 1.2, 6.05 * deep)], L.get('button', (206, 176, 120)))
     if L.get('pockets'):
-        for s in (-1, 1): F += box(s * 3.7, hem + 2.0, 4.9 * deep, 3.6, 3.4, 1.0, L['pockets'])
+        for s in (-1, 1): F += box(s * 3.9, hem + 1.6, 5.0 * deep, 3.7, 3.3, 1.0, L['pockets'], .1) + box(s * 3.9, hem + 4.3, 5.1 * deep, 4.1, 1.3, 1.2, sh(L['pockets'], 1.28), .1)
+    if L.get('chest'): F += box(3.0, 22.4, 4.9 * deep, 2.9, 2.6, .9, L['chest'], .1) + box(3.0, 24.4, 5.0 * deep, 3.2, 1.0, 1.0, sh(L['chest'], 1.3), .1)
+    if L.get('bag'): F += box(-8.6 * wide, hem - .5, -1.6, 2.6, 5.6, 6.6, L['bag'], .25) + box(-8.9 * wide, hem + 2.9, -1.6, 2.7, 2.6, 7.0, sh(L['bag'], 1.28), .2) + box(-10.2 * wide, hem + 2.4, -1.6, .5, 1.2, 1.2, (206, 176, 120), .1)
+    if L.get('pack'): F += loft([(16.5, 5.0, 2.6, .4, 0, -7.0), (21, 5.3, 3.1, .4, 0, -7.4), (26.5, 4.9, 2.6, .45, 0, -7.0), (28.5, 3.8, 1.6, .45, 0, -6.4)], L['pack'], j=.6) + box(0, 17.2, -10.2, 5.6, 4.0, 1.2, sh(L['pack'], 1.25), .2) + box(0, 28.0, -6.6, 11.6, 3.0, 3.0, L.get('roll', (150, 128, 96)), .45)
+    if L.get('scarf'): F += loft([(29.6, 5.0, 4.6, .5, 0, .8), (31.4, 5.3, 4.9, .5, 0, 1.0), (33.2, 4.4, 4.2, .5, 0, 1.2)], lambda p, c=np.array(L['scarf'], float): c * (1 - .2 * (np.floor((p[:, 1] + p[:, 0] * .5) / 1.2) % 2))[:, None], j=.5) + box(-2.6, 23.4, 6.0, 2.6, 7.4, 1.0, lambda p, c=np.array(L['scarf'], float): c * np.where(np.floor(p[:, 1] / 1.6) % 2 == 0, .72, 1)[:, None], .1)
     if L.get('collar'): F += loft([(29.2, 5.5, 4.7, .5, 0, .5), (31.4, 4.9, 4.4, .5, 0, .8), (33.0, 4.2, 3.9, .5, 0, 1.0)], L['collar'])
     if L.get('hood'): F += loft([(26.5, 5.4, 2.8, .5, 0, -3.8), (31.5, 5.2, 2.9, .5, 0, -3.8), (33.2, 3.6, 1.6, .5, 0, -3.6)], L['hood'])
     for s in (-1, 1):                                                # the arms, hung from low shoulders, the hands past the hem
-        g = loft([(15.4, 2.2, 2.5, .45), (21.5, 2.3, 2.7, .45), (27.0, 2.6, 3.0, .45), (29.8, 1.6, 2.1, .5)], arm) + loft([(11.6, 1.2, 1.9, .45), (13.4, 1.7, 2.2, .45), (15.7, 1.7, 2.0, .45)], L['skin'])
+        g = loft([(15.4, 2.2, 2.5, .45), (21.5, 2.3, 2.7, .45), (27.0, 2.6, 3.0, .45), (29.8, 1.6, 2.1, .5)], arm) + loft([(14.7, 2.35, 2.7, .45), (16.6, 2.4, 2.75, .45)], L.get('cuff', sh(arm, .74) if not callable(arm) else lambda p: arm(p) * .7), j=.3)
+        g += loft([(11.4, 1.2, 1.8, .45), (13.2, 1.7, 2.2, .45), (15.0, 1.6, 1.9, .45)], lambda p, k=np.array(L['skin'], float): k * np.where((p[:, 1] < 12.9) & (np.abs(p[:, 2]) < .35), .6, 1)[:, None], j=.3) + box(-s * 1.0, 12.4, 1.9, 1.0, 1.9, 1.0, L['skin'], .3)
         ov = armr if s < 0 else arml
         g = turn(turn(g, 'z', s * 9, (0, 29, 0)), 'x', (22 * sw * s) if ov is None else ov, (0, 29, 0))
         if ov is not None: g = turn(g, 'y', -s * 24, (0, 29, 0))
@@ -127,9 +148,10 @@ def head(L, lids=False, both=True):                              # both: the eye
             if both != 'side':                                       # small dark eyes, deep set, a shadow under them
                 F += quad([(k * 2.8 - 1.2, 6.0, 6.8), (k * 2.8 + 1.2, 6.0, 6.8), (k * 2.8 + 1.2, 9.6, 7.05), (k * 2.8 - 1.2, 9.6, 7.05)], tired)
                 F += quad([(k * 2.8 - .9, 7.1, 7.1), (k * 2.8 + .9, 7.1, 7.1), (k * 2.8 + .9, 9.1, 7.15), (k * 2.8 - .9, 9.1, 7.15)], DARK)
+                F += quad([(k * 2.8 - .75, 8.3, 7.2), (k * 2.8 + .1, 8.3, 7.2), (k * 2.8 + .1, 9.1, 7.2), (k * 2.8 - .75, 9.1, 7.2)], L.get('glint', (206, 190, 196)))
             F += quad([(k * 6.45, 6.2, 3.0), (k * 6.1, 6.2, 5.0), (k * 6.15, 9.4, 5.0), (k * 6.5, 9.4, 3.0)], tired) + quad([(k * 6.6, 7.1, 3.3), (k * 6.25, 7.1, 5.0), (k * 6.25, 9.0, 5.0), (k * 6.6, 9.0, 3.3)], DARK)
-    if L.get('brow'):
-        for k in (-1, 1): F += box(k * 2.8, 9.3, 6.8, 2.9, 1.0, .9, L['brow'], .1)
+    for k in (-1, 1): F += turn(box(k * 2.9, 9.4, 6.7, 2.9, .9, .9, L.get('brow') or sh(hair, .8), .1), 'z', -k * 7, (k * 2.9, 9.8, 0))
+    for k in (-1, 1): F += quad([(k * 3.6 - .8, 4.6, 6.5), (k * 3.6 + .8, 4.6, 6.3), (k * 3.6 + .8, 5.7, 6.5), (k * 3.6 - .8, 5.7, 6.7)], tuple(np.array(s) * [1.02, .78, .76]))
     if hair:                                                       # the hair down the back and before the ears, a fringe
         F += loft([(3.4, 5.4, 3.0, .5, 0, -3.0), (7.5, 7.0, 4.8, .5, 0, -2.6), (11, 7.0, 6.0, .5, 0, -1.3)], hair, j=.4)
         if L.get('fringe', True): F += loft([(9.5, 4.6, 1.5, .5, .5, 5.7), (11.0, 5.6, 2.2, .5, 0, 4.8)], hair, j=.3)
@@ -137,20 +159,20 @@ def head(L, lids=False, both=True):                              # both: the eye
         b = L['beard']; n = L.get('beardlen', 0)
         F += loft([(-1.3 - n * 1.5, 1.7 + n * .1, 1.5, .5, 0, 3.4 + n * .2), (1.2 - n * .4, 4.3 + n * .3, 4.0, .5, 0, 2.2), (3.6, 6.0 + n * .1, 5.6, .5, 0, 1.0), (6.2, 6.7, 3.0, .5, 0, .2)], b, j=.7)
         F += loft([(2.9, 3.0 + n * .1, .9, .4, 0, 6.6), (4.7, 1.6, .8, .4, 0, 6.8)], sh(b, 1.08), j=.4)                       # the moustache
-    else: F += quad([(-1.3, 2.7, 6.2), (1.3, 2.7, 6.2), (1.3, 3.3, 6.35), (-1.3, 3.3, 6.35)], sh(s, .5))
+    else: F += quad([(-1.3, 2.7, 6.2), (1.3, 2.7, 6.2), (1.3, 3.3, 6.35), (-1.3, 3.3, 6.35)], sh(s, .46)) + quad([(-1.0, 1.9, 6.0), (1.0, 1.9, 6.0), (1.0, 2.5, 6.2), (-1.0, 2.5, 6.2)], sh(s, 1.06))
     F += HATS[L['hat']](L); return F
 def rib(c): return lambda p: np.array(c, float) * (1 - .18 * (np.floor((np.arctan2(p[:, 0], p[:, 2]) * 5.1)) % 2))[:, None]
 def hat_knit(L):
     c = L['hatc']
-    return loft([(10.2, 7.5, 7.7, .5, 0, -.2), (13.2, 7.7, 7.9, .5, 0, -.3)], rib(sh(c, .74)), j=.4) + loft([(13.0, 7.1, 7.4, .5, 0, -.3), (15.8, 6.2, 6.5, .5, 0, -.6), (18.0, 3.9, 4.2, .5, 0, -1.0), (19.0, 1.4, 1.5, .5, 0, -1.2)], rib(c), j=.6)
+    return loft([(10.2, 7.5, 7.7, .5, 0, -.2), (13.2, 7.7, 7.9, .5, 0, -.3)], rib(sh(c, .74)), j=.4) + loft([(13.0, 7.1, 7.4, .5, 0, -.3), (15.8, 6.2, 6.5, .5, 0, -.6), (18.0, 3.9, 4.2, .5, 0, -1.0), (19.0, 1.4, 1.5, .5, 0, -1.2)], rib(c), j=.6) + (loft([(18.6, 1.5, 1.5, .5, 0, -1.2), (20.0, 2.2, 2.2, .5, 0, -1.3), (21.6, 1.3, 1.3, .5, 0, -1.3)], sh(CREAM, .86)) if L.get('bobble') else [])
 def hat_slouch(L):
     c = L['hatc']
-    return loft([(10.3, 7.6, 7.8, .5, 0, -.2), (12.8, 7.8, 8.0, .5, 0, -.3)], sh(c, .66), j=.4) + loft([(12.6, 7.3, 7.6, .5, 0, -.3), (15.2, 7.2, 7.5, .5, 0, -1.0), (17.6, 5.4, 5.7, .5, 0, -2.4), (18.6, 2.6, 2.9, .5, .3, -3.8)], c)
+    return loft([(10.3, 7.6, 7.8, .5, 0, -.2), (12.8, 7.8, 8.0, .5, 0, -.3)], lambda p, k=np.array(c, float): k * np.where(np.abs(p[:, 1] - 11.6) < .4, .46, .68)[:, None], j=.4) + box(5.2, 10.7, 6.2, 2.0, 1.7, 1.4, CREAM, .1) + loft([(12.6, 7.3, 7.6, .5, 0, -.3), (15.2, 7.2, 7.5, .5, 0, -1.0), (17.6, 5.4, 5.7, .5, 0, -2.4), (18.6, 2.6, 2.9, .5, .3, -3.8)], c)
 def hat_lamp(L):
     return hat_knit(L) + loft([(11.0, 7.8, 8.0, .5, 0, -.3), (12.5, 7.9, 8.1, .5, 0, -.3)], (40, 32, 40), j=0) + box(0, 10.4, 7.9, 3.6, 3.2, 1.6, (88, 82, 90), .3) + quad([(-1.25, 10.8, 8.9), (1.25, 10.8, 8.9), (1.25, 13.1, 8.9), (-1.25, 13.1, 8.9)], (430, 396, 290))
 def hat_bucket(L):
     c = L['hatc']                                                    # a sou'wester: the brim turned down, longer behind
-    return loft([(9.4, 10.3, 10.6, .5, 0, -1.0), (10.1, 10.2, 10.5, .5, 0, -1.0), (12.6, 7.4, 7.6, .5, 0, -.3)], [sh(c, .62), c], j=.15) + loft([(12.4, 7.2, 7.4, .5, 0, -.3), (16.2, 6.1, 6.3, .5, 0, -.5), (18.2, 3.7, 3.9, .5, 0, -.7)], [c, sh(c, 1.04)], j=.6)
+    return loft([(9.4, 10.3, 10.6, .5, 0, -1.0), (10.1, 10.2, 10.5, .5, 0, -1.0), (12.6, 7.4, 7.6, .5, 0, -.3)], [sh(c, .62), c], j=.15) + loft([(12.4, 7.2, 7.4, .5, 0, -.3), (16.2, 6.1, 6.3, .5, 0, -.5), (18.2, 3.7, 3.9, .5, 0, -.7)], lambda p, k=np.array(c, float): k * np.where(np.abs(np.abs(p[:, 0]) - 2.6) < .35, .72, np.where(p[:, 1] < 13.4, .66, 1.02))[:, None], j=.5) + loft([(1.6, .5, .6, .3, -5.6, .6), (10, .5, .6, .3, -6.6, .4)], (70, 48, 40), j=0) + loft([(1.6, .5, .6, .3, 5.6, .6), (10, .5, .6, .3, 6.6, .4)], (70, 48, 40), j=0)
 def hat_trucker(L):
     c = L['hatc']; F = loft([(10.4, 7.4, 7.6, .5, 0, -.2), (14.2, 7.1, 7.2, .5, 0, -.4), (17.0, 5.0, 5.2, .5, 0, -.7), (18.2, 2.0, 2.2, .5, 0, -.9)], c, j=.4)
     F += loft([(10.8, 4.2, 2.0, .4, 0, 5.9), (14.0, 4.0, 1.9, .4, 0, 5.5), (16.4, 3.0, 1.6, .4, 0, 4.0)], sh(CREAM, .92), j=0)       # the pale front, and a fish on it
@@ -159,17 +181,18 @@ def hat_trucker(L):
 HATS = {'knit': hat_knit, 'slouch': hat_slouch, 'lamp': hat_lamp, 'bucket': hat_bucket, 'trucker': hat_trucker}
 
 PEOPLE = {
-    'red_cap': dict(coat=(92, 102, 64), zip=(60, 68, 38), pockets=(84, 98, 50), collar=(112, 126, 68), trousers=(64, 62, 86), skin=SKIN, hair=(74, 42, 30), hat='slouch', hatc=(150, 68, 50)),
-    'knit_hat': dict(coat=(130, 86, 60), zip=(92, 56, 36), collar=CREAM, trousers=(88, 60, 46), skin=SKIN, hair=(188, 146, 96), brow=(170, 132, 90), beard=(184, 160, 128), hat='knit', hatc=(64, 104, 108)),
-    'rain_hat': dict(coat=(200, 150, 62), zip=(150, 104, 34), pockets=(196, 140, 42), hood=(184, 136, 56), hem=9.5, trousers=(58, 62, 88), skin=TAN, hair=(48, 32, 30), hat='bucket', hatc=(208, 158, 66)),
-    'headlamp': dict(coat=plaid((152, 56, 50), (92, 34, 42)), zip=(82, 28, 32), collar=(150, 52, 42), trousers=DENIM, skin=SKIN, hair=(80, 50, 38), brow=(70, 44, 34), beard=(104, 66, 46), hat='lamp', hatc=(96, 86, 96)),
+    'red_cap': dict(coat=(92, 102, 64), zip=(60, 68, 38), pockets=(84, 98, 50), collar=(118, 128, 78), chest=(84, 94, 56), strap=(88, 58, 42), bag=(122, 86, 58), buttons=(17.4, 20.6, 23.8, 27.0), cuff=(64, 72, 44), trousers=(64, 62, 86), skin=SKIN, hair=(74, 42, 30), hat='slouch', hatc=(150, 68, 50)),
+    'knit_hat': dict(coat=(130, 86, 60), quilt=True, zip=(84, 52, 38), buttons=(16.8, 20.4, 24.0), button=(228, 206, 168), collar=CREAM, cuff=CREAM, bobble=True, scarf=(128, 58, 54), trousers=(88, 60, 46), skin=SKIN, hair=(188, 146, 96), brow=(170, 132, 90), beard=(184, 160, 128), hat='knit', hatc=(64, 104, 108)),
+    'rain_hat': dict(coat=(200, 150, 62), zip=(150, 104, 34), pockets=(196, 140, 42), hood=(184, 136, 56), buttons=(13.6, 17.6, 21.6, 25.6), button=(74, 58, 50), strap=(70, 60, 58), bag=(74, 88, 92), hem=9.5, trousers=(58, 62, 88), skin=TAN, hair=(48, 32, 30), hat='bucket', hatc=(208, 158, 66)),
+    'headlamp': dict(coat=plaid((152, 56, 50), (92, 34, 42)), zip=(82, 28, 32), collar=(140, 52, 46), chest=(124, 46, 44), buttons=(17.2, 20.8, 24.4), button=(222, 206, 180), pack=(74, 82, 62), trousers=DENIM, skin=SKIN, hair=(80, 50, 38), brow=(70, 44, 34), beard=(104, 66, 46), hat='lamp', hatc=(96, 86, 96)),
 }
 _sh, _pl = plaid((172, 60, 46), (118, 38, 38)), np.array((66, 70, 98), float)
 def bib(p):                                                        # Rusty's overalls over his check shirt
     c = _sh(p); y, x, z = p[:, 1], np.abs(p[:, 0]), p[:, 2]
     m = (y < 20.5) | ((z > 0) & (x < 4.6) & (y < 26.5)) | ((x > 2.8) & (x < 5.0)); c = np.where(m[:, None], _pl, c); b = (z > 0) & (np.abs(x - 3.9) < .9) & (np.abs(y - 25.8) < .9)
-    return np.where(b[:, None], np.array((214, 160, 74.)), c)
-RUSTY = dict(coat=bib, sleeve=_sh, trousers=(66, 70, 98), wide=1.16, deep=1.08, belly=2.0, skin=(226, 156, 118), hair=(216, 204, 188), fringe=False, brow=(226, 216, 200), beard=(232, 222, 206), beardlen=2.6, smile=True, hat='trucker', hatc=(104, 114, 56))
+    c = np.where(b[:, None], np.array((214, 160, 74.)), c); q = (z > 0) & (x < 2.6) & (y > 21.4) & (y < 25); c = np.where(q[:, None], c * np.where((x > 2.0) | (y < 22) | (np.abs(y - 24.3) < .4), .62, 1.12)[:, None], c)
+    e = (z > 0) & (np.abs(p[:, 0] - 1.0) < .45) & (y > 23.6) & (y < 26.4); return np.where(e[:, None], np.array((206, 92, 60.)), c)
+RUSTY = dict(plain=True, cuff=(196, 84, 66), coat=bib, sleeve=_sh, trousers=(66, 70, 98), wide=1.16, deep=1.08, belly=2.0, skin=(226, 156, 118), hair=(216, 204, 188), fringe=False, brow=(226, 216, 200), beard=(232, 222, 206), beardlen=2.6, smile=True, hat='trucker', hatc=(104, 114, 56))
 
 # ---- a dog: standing (0), trotting (1, 2) or sitting (3)
 def dog(B, st, ht=-9, hw=0, hy_=0, hz_=0, tl=0, wag=0, paw=False, shut=False, bark=False):
@@ -191,7 +214,10 @@ def dog(B, st, ht=-9, hw=0, hy_=0, hz_=0, tl=0, wag=0, paw=False, shut=False, ba
                 g = loft([(0, 1.9, 2.6, .35, 0, .7), (1.8, 1.8, 2.2, .35, 0, .5), (3, 1.6, 1.7, .35), (8, 2.0, 2.3, .35), (13, 2.7, 3.1, .35)], leg if d > 0 or B.get('leg') else c)
                 F += move(turn(g, 'x', 25 * k * s * d, (0, 13, 0)), x=s * 3.6, z=z)
         hy, hz = 18.6, 10.4; T = tail(B, k); F += move(T, y=17.0, z=-9.0)
-    F += move(turn(turn(doghead(B, shut, bark), 'x', ht), 'y', hw), y=hy + hy_, z=hz + hz_); return scale(F, B.get('size', 1))
+    F += move(turn(turn(doghead(B, shut, bark), 'x', ht), 'y', hw), y=hy + hy_, z=hz + hz_)
+    cz = (hz + .2, hy - .6) if st == 3 else (hz - 1.2, hy - .6); q = loft([(-1.0, 4.9, 4.4, .5), (.8, 4.9, 4.5, .5)], B.get('collar', (150, 54, 48)), j=.2) + box(0, -2.9, 4.6, 1.8, 1.9, .8, (222, 184, 96), .4)
+    if B.get('keg'): q += move(turn(loft([(-3.1, 1.7, 1.7, .5), (-1.6, 2.2, 2.2, .5), (1.6, 2.2, 2.2, .5), (3.1, 1.7, 1.7, .5)], [(196, 164, 96), (124, 78, 50), (196, 164, 96)], j=.2), 'z', 90), y=-3.4, z=6.0)
+    F += move(turn(q, 'x', 14), y=cz[1], z=cz[0]); return scale(F, B.get('size', 1))
 def tail(B, k):
     c, t = B['coat'], B['tail']; q = k; k = k or 0
     if t == 'curl': return turn(loft([(0, 1.8, 1.8, .4), (5, 2.5, 2.5, .4, 0, .4), (9, 2.6, 2.4, .4, 0, 2.6)], c) + loft([(8.6, 2.4, 2.2, .4, 0, 4.0), (5.0, 1.7, 1.6, .4, 0, 5.6)], B['white']), 'z', 8 * k)
@@ -205,11 +231,13 @@ def dogsleep(B, br):                                               # curled down
 def doghead(B, shut=False, bark=False):
     c = B['coat']; w = B.get('muzzle', B.get('white', c)); f = B.get('fluff', 1); face = B.get('face', c)
     F = loft([(0, 3.3, 3.4, .5, 0, .6), (2.6, 5.0 * f, 4.9, .5, 0, .2), (6.4, 5.6 * f, 5.4, .5), (9.4, 4.7 * f, 4.7, .5, 0, -.3), (11.2, 2.4, 2.8, .5, 0, -.6)], face, j=.4)
-    F += loft([(.3, 1.9, 3.4, .45, 0, 6.6), (2.2, 2.5, 4.3, .45, 0, 6.8), (4.7, 1.8, 3.6, .45, 0, 6.0)], w, j=.3) + loft([(3.0, 1.2, .8, .4, 0, 11.0), (4.6, 1.0, .8, .4, 0, 10.6)], DARK, j=0)                      # the muzzle and nose
+    F += loft([(.3, 1.9, 3.4, .45, 0, 6.6), (2.2, 2.5, 4.3, .45, 0, 6.8), (4.7, 1.8, 3.6, .45, 0, 6.0)], w, j=.3) + loft([(3.0, 1.2, .8, .4, 0, 11.0), (4.6, 1.0, .8, .4, 0, 10.6)], DARK, j=0) + quad([(-.7, 4.1, 11.85), (.1, 4.1, 11.85), (.1, 4.6, 11.6), (-.7, 4.6, 11.6)], (150, 134, 140)) + quad([(-.3, 1.0, 11.3), (.3, 1.0, 11.3), (.3, 3.0, 11.75), (-.3, 3.0, 11.75)], (60, 34, 34))                      # the muzzle and nose
     if bark: F += box(0, -2.4, 7.4, 3.6, 1.4, 6.0, w, .4) + box(0, -1.1, 7.6, 3.0, 1.7, 5.2, (140, 42, 46), .4)
     for s in (-1, 1):
         y1 = 6.3 if shut else 7.3
-        F += quad([(s * 2.7 - .85, 5.5, 5.75), (s * 2.7 + .85, 5.5, 5.75), (s * 2.7 + .85, y1, 5.8), (s * 2.7 - .85, y1, 5.8)], DARK)
+        F += quad([(s * 2.7 - .85, 5.5, 5.75), (s * 2.7 + .85, 5.5, 5.75), (s * 2.7 + .85, y1, 5.8), (s * 2.7 - .85, y1, 5.8)], B.get('eye', DARK) if not shut else DARK)
+        if not shut: F += quad([(s * 2.7 - .35, 5.6, 5.9), (s * 2.7 + .35, 5.6, 5.9), (s * 2.7 + .35, 6.6, 5.9), (s * 2.7 - .35, 6.6, 5.9)], DARK) if B.get('eye') else quad([(s * 2.7 - .7, 6.6, 5.9), (s * 2.7, 6.6, 5.9), (s * 2.7, 7.3, 5.9), (s * 2.7 - .7, 7.3, 5.9)], (190, 174, 170))
+        F += quad([(s * 2.6 - .9, 8.0, 5.55), (s * 2.6 + .9, 8.0, 5.5), (s * 2.6 + .7, 8.9, 5.2), (s * 2.6 - .7, 8.9, 5.25)], B.get('brows', B.get('muzzle', PALE)))
         F += quad([(s * 5.55 * f, 5.5, 2.4), (s * 5.05 * f, 5.5, 4.1), (s * 5.05 * f, y1, 4.1), (s * 5.55 * f, y1, 2.4)], DARK)
         if B['ears'] == 'prick': g = loft([(7.6, 2.2, 1.5, .4, 3.4, -.6), (11.4, 1.5, 1.0, .4, 4.0, -.8), (14.6, .35, .35, .4, 4.3, -.9)], B['ear'], j=.4) + quad([(2.7, 9, 1.0), (4.6, 9, 1.0), (4.3, 13, .2)], sh(B['white'], .8))
         else:
@@ -223,16 +251,16 @@ def saddle(c, w): c, w = np.array(c, float), np.array(w, float); return lambda p
 def curl(c): c = np.array(c, float); return lambda p: c * (.86 + .22 * ((np.floor(p[:, 0] / 1.5) + np.floor(p[:, 1] / 1.5) + np.floor(p[:, 2] / 1.5)) % 2))[:, None]
 GOLD, GREY, RUST, BROWN, PALE = (204, 148, 82), (98, 94, 108), (154, 86, 54), (112, 72, 50), (228, 212, 188)
 DOGS = {
-    'golden': dict(coat=GOLD, ear=(186, 118, 54), chest=(236, 180, 104), leg=(230, 168, 90), muzzle=(226, 178, 116), ears='drop', tail='feather'),
-    'husky': dict(coat=GREY, ear=(80, 74, 86), white=PALE, face=mask(GREY, PALE), ears='prick', tail='curl', fluff=1.1),
-    'saint': dict(coat=RUST, ear=(110, 58, 38), white=PALE, body=saddle(RUST, PALE), sit=[RUST, RUST, PALE], face=blaze(RUST, PALE), ears='heavy', tail='low', fluff=1.08, size=1.05),
-    'poodle': dict(coat=curl(BROWN), ear=curl((88, 56, 42)), white=PALE, chest=curl(PALE), leg=curl((206, 186, 158)), face=curl(BROWN), muzzle=PALE, ears='pom', tail='feather', fluff=1.06, size=.96),
+    'golden': dict(coat=GOLD, ear=(186, 118, 54), chest=(236, 180, 104), leg=(230, 168, 90), muzzle=(226, 178, 116), ears='drop', tail='feather', collar=(142, 52, 48)),
+    'husky': dict(coat=GREY, ear=(80, 74, 86), white=PALE, face=mask(GREY, PALE), ears='prick', tail='curl', fluff=1.1, eye=(146, 196, 214), collar=(58, 96, 104)),
+    'saint': dict(coat=RUST, ear=(110, 58, 38), white=PALE, body=saddle(RUST, PALE), sit=[RUST, RUST, PALE], face=blaze(RUST, PALE), ears='heavy', tail='low', keg=True, collar=(86, 54, 42), fluff=1.08, size=1.05),
+    'poodle': dict(coat=curl(BROWN), ear=curl((88, 56, 42)), white=PALE, chest=curl(PALE), leg=curl((206, 186, 158)), face=curl(BROWN), muzzle=PALE, ears='pom', tail='feather', collar=(196, 150, 70), fluff=1.06, size=.96),
 }
 
 # ---- every figure's frames: {id: (kind, W, H, foot y, {dir: [frames]})}
 MUG = box(-1.4, 32.6, 11.0, 4.6, 4.8, 4.4, CREAM, .3) + quad([(-3.2, 37.5, 9.3), (.4, 37.5, 9.3), (.4, 37.5, 12.7), (-3.2, 37.5, 12.7)], (74, 44, 34))
 def news(p): return np.where(((np.floor(p[:, 1] / 1.25) % 2 == 0) & (np.abs(p[:, 0]) > 1) & (np.abs(p[:, 0]) < 8))[:, None], np.array((150, 138, 124.)), np.array((214, 200, 172.)))
-PAPER = quad([(-9.2, 17.5, 12.2), (0, 17.5, 13.4), (0, 28.5, 13.0), (-9.2, 28.5, 11.8)], news) + quad([(0, 17.5, 13.4), (9.2, 17.5, 12.2), (9.2, 28.5, 11.8), (0, 28.5, 13.0)], news)
+PAPER = quad([(-9.2, 17.5, 14.6), (0, 17.5, 15.8), (0, 28.5, 15.4), (-9.2, 28.5, 14.2)], news) + quad([(0, 17.5, 15.8), (9.2, 17.5, 14.6), (9.2, 28.5, 14.2), (0, 28.5, 15.4)], news)
 DIRS = ('down', 'right', 'up', 'left'); FIG = {}
 for k, L in PEOPLE.items(): FIG[k] = ('fisher', 44, 66, 60, {d: [person(L, s) for s in (0, 1, 2)] for d in DIRS})
 for k, B in DOGS.items(): FIG[k] = ('dog', 52, 50, 42, {d: [dog(B, s) for s in (0, 1, 2, 3)] for d in DIRS})
@@ -278,8 +306,8 @@ if __name__ == '__main__':
                     im = Image.fromarray(c.astype(np.uint8)).resize((v[1] * S, v[2] * S), 0); sheet.paste(im, (x * S, y * S), Image.fromarray((a * 255).astype(np.uint8)).resize(im.size, 0)); x += v[1]
             y += v[2]
         sheet.save(sys.argv[1]); sys.exit()
-    # ---- out: each figure held to 30 keys of its own (k-means), its frames trimmed
-    CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJ'; N = 30
+    # ---- out: each figure held to 44 keys of its own (k-means), its frames trimmed
+    CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJ'; N = 44
     PRE = dict(red_cap='pf', knit_hat='pk', rain_hat='py', headlamp='ph', golden='pd', husky='pu', saint='pb', poodle='pc', rusty='pr'); art, pal = [], []
     for k, v in FIG.items():
         X = np.concatenate([c[a] for d in DIRS for c, a in IMG[k][d]]); X = X[~(X == INK).all(1)]; u, n = np.unique(X.round() // 3, axis=0, return_counts=True); u = u * 3 + 1; w = n ** .5
@@ -314,7 +342,7 @@ G.gfx.peopleArt = {
 """ + ',\n'.join(art) + "\n};\n"
     open(os.path.join(ROOT, 'js/gfx/people_art.js'), 'w', newline='\n').write(js)
     p = os.path.join(ROOT, 'js/gfx/sprites.js'); s = open(p, newline='').read(); L = s.split('\n'); fam = r'p[fkyhdubcr]\d+'
-    MARK = "    // The rooms' people (js/gfx/people_art.js, written by tools/art/people3d.py), 30 keys each. Interior keys only."
+    MARK = "    // The rooms' people (js/gfx/people_art.js, written by tools/art/people3d.py), 44 keys each. Interior keys only."
     at = next(i for i, t in enumerate(L) if re.match(r'\s+' + fam + ':', t)); keep = [t for t in L[:at] if t != MARK]; rest = [t for t in L[at:] if not re.match(r'\s+' + fam + ':', t)]
     s = '\n'.join(keep + [MARK] + pal + rest); i = s.index('INTERIOR'); tail_ = re.sub(r' ' + fam + r"(?=[ '])", '', s[i:]); names = ' '.join('%s%d' % (q, j) for q in PRE.values() for j in range(N))
     s = s[:i] + tail_.replace(" pv63 ", " pv63 " + names + ' ', 1); open(p, 'w', newline='').write(s); print('written')
