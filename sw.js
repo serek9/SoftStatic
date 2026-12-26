@@ -84,6 +84,7 @@ var FILES = [
   'js/ui/title.js',
   'js/ui/journal.js',
   'js/gfx/people_art.js',
+  'js/gfx/boat_art.js',
   'js/gfx/shop_art.js',
   'js/gfx/cabin_art.js',
   'js/ui/room.js',
