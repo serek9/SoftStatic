@@ -445,7 +445,11 @@ G.ui.shop = (function () {
   // Phase 64: a line about a thing in the room (the cooler, the cat), in the same box.
   var REMARKS = { cooler: ['Pop, root beer, and one bottle with no label at the back. The compressor knocks twice and settles.', 'The cooler hums a note just under hearing.'],
     cat: ['The cat is asleep on the freezer. It has been asleep on the freezer since you can remember.', 'One ear turns toward you. The rest of the cat does not.'],
-    gear: ['Boxes of hooks, a coil of rope, a box of fuses. Nothing for sale on this shelf now.', 'A lava lamp, and dust where something used to stand.'] }; // Phase 79b: the lantern and the finder are gone
+    gear: ['Boxes of hooks, a coil of rope, a box of fuses. Nothing for sale on this shelf now.', 'A lava lamp, and dust where something used to stand.'], // Phase 79b: the lantern and the finder are gone
+    // 2026-12-25: the fire, the grizzly and the mounted heads.
+    fire: ['The fire is low and steady. Nobody has put wood on it while you were here.', 'Warm on your face. The stones tick as they heat, or cool.'],
+    bear: ['A grizzly, standing, stuffed a long time ago. The plate gives a year and no place.', 'Its glass eyes hold the fire. You are fairly sure it faced the window before.'],
+    heads: ['A deer, a fox, a wolf. Somebody dusts them. They look past you, at the door.', 'You count the heads on the wall. You count them again.'] };
   function remark(id) {
     lay();
     var r = REMARKS[id], ls = F.wrap(r[remarkN++ % r.length], BOX.w - 32);

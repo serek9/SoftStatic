@@ -1,459 +1,133 @@
-# The bait shop in the cabin's look (2026-12-18, the user: "make it bigger with more details and
-# same proportions like the cabin so it feels like its the same game with a consistent style").
-# Run from anywhere: python3 tools/art/shop_room.py. Needs numpy and Pillow.
-#
-# The room is built at the cabin's size (528x352) from the cabin picture itself (js/gfx/cabin_art.js):
-#  - the shell: the cabin's frame, plaster wall, wall rail, grained floor and door gap, its window
-#    pane and curtains, and three of its plants, copied pixel for pixel;
-#  - the shop's things painted here in the cabin's three-quarter view and colours: the rod rack, the
-#    gear bench and lava lamp, the lure wall and its glass case, the plaque, the clock, the guitar,
-#    the radio table, the stock shelves with a string of lights, the drinks cooler, the counter with
-#    the till, the worms' cooler, the crickets' crate, the minnow tank, the freezer with the cat, the
-#    floor lamp, the braided rug, the armchair, the bait table, the tackle display, a barrel of nets;
-#  - every pixel then held to the cabin's own 64 keys (pv0-pv63, nearest in Lab), so the two rooms
-#    share one palette.
-# Writes js/gfx/shop_art.js: rows, keys (the pv keys), bulbs and cuts (the props drawn in order of
-# their feet with the walkers, as in the cabin). The places js/ui/shop_room.js animates (windows,
-# clock, lava lamp, tank, cooler, radio, lamps, mug, cat) are printed at the end.
+# The bait shop (2026-12-25): the user's picture ref/shop2.webp (a low-poly, late-90s room drawn to
+# the cabin's camera), its loose furniture cut out, sized to the fisher and set on the walk's 32 px
+# tiles, then sampled down to the room as the cabin was. Run from anywhere; needs numpy and Pillow.
+#   python3 tools/art/shop_room.py            writes js/gfx/shop_art.js (rows, keys, bulbs, cuts) and
+#                                             the ps* keys in js/gfx/sprites.js
+#   python3 tools/art/shop_room.py out.png    also saves a preview at 3x
+import os, re, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
+W, H = 528, 352; Q = 1536 / W                                  # room px -> picture px
+src = Image.open(os.path.join(HERE, 'ref', 'shop2.webp')).convert('RGB'); A = np.array(src).astype(float)
+SIZE = src.size; yy, xx = np.mgrid[0:SIZE[1], 0:SIZE[0]]
 
-# shared: the cabin picture (indices into pv keys) and painting helpers on an RGB float canvas
-import re, numpy as np, colorsys
-from PIL import Image
-import os
-ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))+'/'
-CH='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/'
-src=open(ROOT+'js/gfx/sprites.js').read()
-PAL=dict(re.findall(r"\b(pv\d+): '(#[0-9a-f]{6})'",src))
-t=open(ROOT+'js/gfx/cabin_art.js').read()
-KEYS=re.findall(r"'(\w+)'",re.search(r"keys: \[([^\]]*)\]",t).group(1))
-CI=np.array([[CH.index(c) for c in r] for r in re.findall(r"^\s*'([^']{100,})'",t,re.M)])
-LUT=np.array([[int(PAL[k][j:j+2],16) for j in (1,3,5)] for k in KEYS],float)
-CABIN=LUT[CI]
-def C(k): return LUT[KEYS.index(k)].copy()
-W,H=528,352
-def save(a,fn,s=2):
-    os.makedirs(os.path.join(os.path.dirname(__file__),'out_shop'),exist_ok=True); fn=os.path.join(os.path.dirname(__file__),'out_shop',fn)
-    Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((a.shape[1]*s,a.shape[0]*s),Image.NEAREST).save(fn)
+def feather(size, box, f):
+    m = Image.new('L', size, 0); ImageDraw.Draw(m).rectangle(box, fill=255); return m.filter(ImageFilter.GaussianBlur(f))
+def poly(pts, x0, y0, x1, y1, w, h):
+    m = Image.new('L', ((x1 - x0) * 4, (y1 - y0) * 4), 0)
+    ImageDraw.Draw(m).polygon([((x - x0) * 4, (y - y0) * 4) for x, y in pts], fill=255); return m.resize((w, h), Image.LANCZOS)
 
+# ---- a bare floor where the loose things stood
+pf = A[872:936, 400:660]; tile = np.vstack([pf, pf[::-1]]); tile = np.hstack([tile, tile[:, ::-1]])
+floor = Image.fromarray(np.tile(tile, (9, 4, 1))[:1024, :1536].astype(np.uint8)); out = src.copy()
+for b in ((60, 295, 1475, 870),): out.paste(floor, (0, 0), feather(SIZE, b, 8))
 
-# ======== painting helpers
-rs=np.random.RandomState(5)
-def dil(m):
-    o=m.copy(); o[1:]|=m[:-1]; o[:-1]|=m[1:]; o[:,1:]|=m[:,:-1]; o[:,:-1]|=m[:,1:]; return o
-class Layer:
-    """A thing drawn on its own: colour and mask over the whole room; put() lays it on the room."""
-    def __init__(s): s.c=np.zeros((H,W,3)); s.m=np.zeros((H,W),bool)
-    def px(s,x,y,col):
-        if 0<=x<W and 0<=y<H: s.c[y,x]=col; s.m[y,x]=True
-    def rect(s,x,y,w,h,col,amp=2.5):
-        x0,y0,x1,y1=max(0,x),max(0,y),min(W,x+w),min(H,y+h)
-        if x1<=x0 or y1<=y0: return
-        s.c[y0:y1,x0:x1]=np.asarray(col,float)+rs.normal(0,amp,(y1-y0,x1-x0,1)); s.m[y0:y1,x0:x1]=True
-    def vgrad(s,x,y,w,h,c0,c1,amp=2.5):
-        for r in range(h): s.rect(x,y+r,w,1,np.asarray(c0)*(1-r/max(1,h-1))+np.asarray(c1)*(r/max(1,h-1)),amp)
-    def hline(s,x,y,w,col,amp=3.0): s.rect(x,y,w,1,col,amp)
-    def vline(s,x,y,h,col,amp=3.0): s.rect(x,y,1,h,col,amp)
-    def ell(s,cx,cy,rx,ry,col,amp=2.5):
-        yy,xx=np.mgrid[0:H,0:W]; m=((xx-cx+0.5)/rx)**2+((yy-cy+0.5)/ry)**2<=1
-        s.c[m]=np.asarray(col,float)+rs.normal(0,amp,(m.sum(),1)); s.m|=m; return m
-    def box(s,x,y,w,d,h,top,front,edge=None,amp=2.5):
-        """3/4 view: the top (x,y,w,d) and the front below it (h tall), the front darker toward its foot."""
-        s.vgrad(x,y,w,d,np.asarray(top)*0.92,top,amp)
-        s.vgrad(x,y+d,w,h,front,np.asarray(front)*0.8,amp)
-        s.hline(x,y+d,w,edge if edge is not None else np.asarray(top)*1.12)
-    def blit(s,src,x,y,mask=None):
-        h,w=src.shape[:2]; m=np.ones((h,w),bool) if mask is None else mask
-        sub=s.c[y:y+h,x:x+w]; sub[m]=src[m]; s.m[y:y+h,x:x+w]|=m
-PROPS={}
-def put(img,L,rim='pv9',shadow=0.62,sh_dy=3,rim_k=0.55,prop=None,foot=None):
-    """The thing on the room: a soft dark rim, its shadow on what is below, then the thing."""
-    m=L.m
-    if shadow:
-        sm=np.zeros_like(m)
-        for d in range(1,sh_dy+1): sm[d:]|=m[:-d]
-        sm[:,1:]|=sm[:,:-1]
-        sm&=~m; img[sm]*=shadow
-    if rim:
-        r=dil(m)&~m; img[r]=img[r]*(1-rim_k)+C(rim)*rim_k
-    img[m]=L.c[m]
-    if prop:
-        pm=dil(m) if rim else m.copy()
-        if prop in PROPS: PROPS[prop]=(PROPS[prop][0]|pm,foot)
-        else: PROPS[prop]=(pm,foot)
-def cut(y0,y1,x0,x1,bg_keys):
-    """A thing cut from the cabin: its rectangle, less the wall and floor keys around it (flood from the edges)."""
-    idx=CI[y0:y1,x0:x1]; bgset=[KEYS.index(k) for k in bg_keys]
-    bg=np.isin(idx,bgset); seen=np.zeros_like(bg)
-    seen[0,:]=bg[0,:]; seen[-1,:]=bg[-1,:]; seen[:,0]|=bg[:,0]; seen[:,-1]|=bg[:,-1]
-    while True:
-        n=dil(seen)&bg
-        if (n==seen).all(): break
-        seen=n
-    return CABIN[y0:y1,x0:x1].copy(), ~seen
+PROPS = []                                                     # (id, mask at picture size, foot in room px)
+def cut(name, pts, k, cx, foot, prop=True, legs=235, shadow=0.6, parts=None):
+    """A thing off the picture by its outline (picture px), scaled by k, its middle and foot in room px.
+    parts: outlines of what it is made of, each its own cut (so Rusty shows between the till and the lamp)."""
+    allp = [p for q in (parts or {}).values() for p in q] + pts
+    x0, x1 = min(p[0] for p in allp) - 2, max(p[0] for p in allp) + 2; y0, y1 = min(p[1] for p in allp) - 2, max(p[1] for p in allp) + 2
+    w, h = round((x1 - x0) * k), round((y1 - y0) * k); X, Y = round(cx * Q - w / 2), round(foot * Q - h)
+    c = src.crop((x0, y0, x1, y1)).resize((w, h), Image.LANCZOS); ms = {name: pts}; ms.update(parts or {})
+    m = Image.new('L', (w, h), 0)
+    for n, q in ms.items():
+        o = poly(q, x0, y0, x1, y1, w, h); m = Image.fromarray(np.maximum(np.array(m), np.array(o)))
+        if prop:
+            f = Image.new('L', SIZE, 0); f.paste(o, (X, Y)); PROPS.append((n, f, foot))
+    s = Image.new('L', SIZE, 0); s.paste(m, (X, Y + 9)); s = np.array(s.filter(ImageFilter.GaussianBlur(9))) * shadow
+    d = Image.new('L', SIZE, 0); ImageDraw.Draw(d).rectangle((X + w * 0.14, Y + h - 16 * k, X + w * 0.88, Y + h - 2), fill=legs); d = np.array(d.filter(ImageFilter.GaussianBlur(3)))
+    out.paste((16, 9, 15), (0, 0), Image.fromarray(np.maximum(s, d).astype(np.uint8))); out.paste(c, (X, Y), m)
+def light(cx, cy, rx, ry, c):
+    global out
+    g = np.array(out).astype(float); l = np.exp(-(((xx - cx * Q) / (rx * Q)) ** 2 + ((yy - cy * Q) / (ry * Q)) ** 2))[..., None]
+    out = Image.fromarray((g * (1 + l * np.array(c)) + l * np.array(c) * 10).clip(0, 255).astype(np.uint8))
+def flat(img, x, y, w, h):                                     # a rug or a mat, in room px, with a thin shadow
+    s = feather(SIZE, ((x + 1) * Q, (y + 2) * Q, (x + w) * Q, (y + h + 1) * Q), 4); out.paste((20, 11, 17), (0, 0), s.point(lambda v: int(v * .6)))
+    out.paste(img.resize((round(w * Q), round(h * Q)), Image.LANCZOS), (round(x * Q), round(y * Q)))
+MAT = src.crop((1115, 511, 1419, 550))
+def mat(x, y, w, h):
+    m = np.array(MAT); m = np.vstack([m[:20], np.vstack([m[8:28], m[8:28][::-1]]).repeat(1, 0), m[-12:]])
+    iw, ih = min(304, round(w * Q)), min(m.shape[0], round(h * Q)); m = np.vstack([m[:ih - 6], m[-6:]])
+    flat(Image.fromarray(np.hstack([m[:, :iw - 6], m[:, -6:]])), x, y, w, h)
 
+# ---- light on the floor, the rug (its sofas' marks filled from its bare middle), the mats
+light(164, 168, 42, 26, [.75, .85, 0]); light(228, 196, 44, 16, [1.1, 1.25, 0])
+r = A[606:822, 412:1006].copy(); b1 = A[606:740, 530:614]; b2 = A[606:740, 806:890]
+r[:134, 28:133] = np.hstack([b1[:, ::-1], b1])[:, :105]; r[:134, 478:584] = np.hstack([b2, b2[:, ::-1]])[:, -106:]
+r[134:140, 28:584] = r[128:134, 28:584]; s = A[712:822, 528:598]; r[106:, 186:404] = np.hstack([s, s[:, ::-1], s, s[:, ::-1]])[:, :218]
+flat(Image.fromarray(r.astype(np.uint8)), 94, 195, 268, 96); light(228, 200, 62, 24, [.45, .5, .05])
+mat(376, 175, 124, 15); mat(368, 283, 100, 24); mat(54, 293, 74, 28)
 
-# ======== the shell
-rsf=np.random.RandomState(11)
-img=np.zeros((H,W,3)); img[:]=C('pv20')
-# the wall: cabin columns 316..334, rows 0..80 (frame, plaster, rail), mirrored alternately
-tile=CABIN[0:81,316:334]
-x=0
-while x<W:
-    tt=tile if (x//18)%2==0 else tile[:,::-1]; n=min(18,W-x); img[0:81,x:x+n]=tt[:,:n]; x+=n
-# the floor: strips of the cabin's bare floor
-FP=[CABIN[104:124,20:420],CABIN[294:316,20:420]]
-y=81
-while y<322:
-    src=FP[rsf.randint(2)]; src=src if rsf.rand()<0.5 else src[:,::-1]
-    n=min(322-y,rsf.randint(7,13)); r0=rsf.randint(0,src.shape[0]-n); x0=rsf.randint(0,400-1-(W-40)//2)
-    row=np.hstack([src[r0:r0+n],src[r0:r0+n,::-1]])
-    img[y:y+n,0:W]=row[:,x0:x0+W] if row.shape[1]>=x0+W else row[:,:W]; y+=n
-# the floor's first rows: the cabin's shadow under the rail (its rows 79..86 at x 320)
-img[79:87,:]=CABIN[79:87,320:321]*0.5+img[79:87,:]*0.5
-# the bottom strip with the door gap and its mat, the side frames and corners: the cabin's own
-img[318:352,:]=CABIN[318:352,:]
-img[:,0:18]=CABIN[200:201,0:18]; img[:,W-18:W]=CABIN[200:201,W-18:W]
-img[0:90,0:18]=CABIN[0:90,0:18]; img[0:90,W-18:W]=CABIN[0:90,W-18:W]
-img[318:352,0:18]=CABIN[318:352,0:18]; img[318:352,W-18:W]=CABIN[318:352,W-18:W]
+# ---- the west wall: the worms' cooler, the crickets' crate, the minnow tank, the freezer and the cat
+cut('worms', [(83, 320), (145, 320), (150, 328), (151, 372), (147, 391), (81, 391), (76, 360), (80, 328)], 1.22, 44, 122)
+cut('crickets', [(80, 422), (154, 422), (161, 452), (160, 478), (87, 478), (81, 452)], 1.22, 44, 152)
+cut('tank', [(80, 492), (169, 492), (174, 512), (175, 588), (167, 588), (167, 570), (89, 570), (89, 588), (80, 588), (77, 562), (77, 544), (79, 542)], 1.22, 44, 202, prop=False)
+cut('freezer', [(79, 609), (100, 609), (118, 606), (138, 612), (150, 612), (151, 609), (170, 609), (181, 640), (178, 698), (83, 698), (76, 660)], 1.22, 44, 248)
+# ---- the fire and what watches it
+cut('lamp', [(467, 415), (477, 412), (486, 412), (495, 416), (512, 455), (505, 460), (493, 464), (483, 465), (484, 531), (494, 532), (496, 542), (490, 549), (473, 549), (467, 542), (469, 533), (477, 531), (477, 465), (467, 464), (457, 460), (450, 455)], 1.25, 164, 178, legs=0)
+cut('fire', [(667, 329), (675, 328), (707, 329), (712, 350), (733, 420), (757, 435), (757, 498), (768, 502), (768, 536), (752, 549), (620, 549), (605, 538), (607, 502), (616, 498), (616, 435), (640, 420), (661, 350)], 1.22, 228, 191, legs=90)
+cut('bear', [(851, 363), (856, 362), (861, 367), (874, 369), (878, 367), (879, 375), (898, 400), (902, 416), (913, 443), (911, 497), (922, 497), (921, 534), (843, 534), (847, 497), (858, 497), (852, 475), (858, 453), (855, 432), (840, 437), (832, 439), (828, 434), (828, 424), (850, 401), (848, 396), (842, 390), (843, 384), (850, 376)], 1.35, 322, 178, legs=60)
+cut('sofa_w', [(448, 595), (467, 592), (476, 607), (500, 606), (516, 610), (521, 628), (522, 660), (519, 723), (517, 735), (506, 735), (506, 724), (469, 724), (469, 735), (457, 735), (455, 724), (439, 672), (439, 650), (441, 636), (443, 619), (446, 612)], 1.5, 130, 249)
+cut('sofa_e', [(957, 593), (974, 595), (979, 619), (985, 653), (987, 672), (984, 690), (973, 724), (969, 735), (959, 735), (959, 724), (919, 724), (919, 735), (908, 735), (908, 724), (901, 670), (901, 632), (907, 610), (950, 608), (952, 600)], 1.5, 326, 249)
+cut('sofa_s', [(632, 724), (651, 724), (655, 739), (765, 739), (768, 723), (786, 724), (795, 765), (792, 806), (785, 806), (785, 818), (773, 818), (773, 806), (646, 806), (646, 818), (635, 818), (635, 806), (628, 806), (624, 765)], 1.6, 228, 284)
+# ---- the armchair and its table
+cut('chair', [(196, 748), (210, 742), (212, 739), (256, 738), (264, 749), (265, 773), (283, 799), (283, 836), (280, 850), (270, 850), (266, 839), (227, 846), (227, 857), (216, 857), (213, 844), (200, 828), (200, 790), (198, 760)], 1.45, 78, 314)
+cut('sidetable', [(296, 790), (300, 790), (297, 782), (303, 775), (318, 774), (320, 790), (330, 787), (344, 793), (344, 850), (334, 850), (334, 836), (307, 836), (307, 850), (297, 850)], 1.35, 112, 313)
+# ---- Rusty's counter, and the reels, the nets and the monstera
+cut('counter', [(1096, 413), (1440, 413), (1442, 453), (1439, 504), (1429, 504), (1429, 500), (1106, 500), (1106, 504), (1097, 504), (1095, 453)], 1.16, 436, 170, legs=120, parts={
+    'till': [(1126, 380), (1163, 380), (1163, 398), (1168, 402), (1170, 440), (1120, 440), (1120, 401), (1126, 398)],
+    'desklamp': [(1294, 371), (1302, 370), (1329, 378), (1335, 390), (1332, 398), (1317, 396), (1317, 420), (1330, 426), (1326, 436), (1306, 436), (1301, 424), (1311, 420), (1311, 396), (1288, 389)],
+    'cards': [(1391, 368), (1406, 366), (1424, 374), (1422, 440), (1386, 436), (1385, 424), (1387, 372)]})
+cut('reels', [(1118, 781), (1128, 778), (1137, 766), (1156, 766), (1158, 775), (1170, 777), (1178, 766), (1196, 766), (1200, 778), (1209, 777), (1220, 766), (1236, 766), (1241, 780), (1251, 781), (1253, 832), (1252, 858), (1243, 858), (1243, 839), (1129, 839), (1129, 858), (1120, 858), (1117, 832)], 1.3, 404, 302)
+cut('nets', [(1274, 721), (1280, 704), (1290, 700), (1300, 699), (1312, 709), (1323, 705), (1332, 707), (1341, 722), (1325, 748), (1322, 770), (1335, 779), (1339, 810), (1332, 848), (1318, 856), (1306, 856), (1291, 846), (1285, 815), (1288, 779), (1300, 772), (1295, 748), (1290, 740)], 1.3, 451, 302, legs=0)
+cut('palm', [(1378, 758), (1380, 732), (1390, 718), (1405, 710), (1420, 712), (1432, 726), (1428, 733), (1442, 736), (1458, 765), (1456, 788), (1444, 786), (1446, 796), (1436, 797), (1434, 818), (1424, 818), (1434, 827), (1430, 862), (1418, 867), (1404, 866), (1398, 860), (1394, 827), (1408, 818), (1396, 800), (1371, 805), (1376, 786), (1392, 766)], 1.22, 484, 302, legs=0)
+cut('plant', [(78, 796), (90, 788), (103, 784), (114, 788), (120, 782), (130, 795), (138, 797), (146, 812), (132, 815), (138, 826), (124, 829), (127, 838), (123, 860), (114, 864), (102, 862), (97, 838), (100, 830), (84, 832), (90, 818), (76, 818), (86, 806)], 1.15, 38, 302, legs=0)
 
+# ---- down to the room (the median of each cell), and 64 keys of its own (k-means)
+big = np.array(out.resize((W * 3, H * 3), Image.LANCZOS)).astype(float)
+room = np.median(big.reshape(H, 3, W, 3, 3).transpose(0, 2, 1, 3, 4).reshape(H, W, 9, 3), axis=2)
+u, inv, n = np.unique((room.reshape(-1, 3) // 4).astype(int), axis=0, return_inverse=True, return_counts=True); inv = inv.ravel()
+U = u * 4 + 2.0; w = n ** 0.5; rng = np.random.default_rng(3); K = [U[np.argmax(n)]]
+for _ in range(63):
+    d = np.min(((U[:, None] - np.array(K)[None]) ** 2).sum(2), 1) * w; K.append(U[rng.choice(len(U), p=d / d.sum())])
+K = np.array(K)
+for _ in range(30):
+    l = ((U[:, None] - K[None]) ** 2).sum(2).argmin(1)
+    for j in range(64):
+        if (l == j).any(): K[j] = (U[l == j] * w[l == j, None]).sum(0) / w[l == j].sum()
+idx = ((U[:, None] - K[None]) ** 2).sum(2).argmin(1)[inv].reshape(H, W); K = K.round().astype(int)
 
+# ---- out
+CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/'
+cuts = []
+for name, m, foot in PROPS:
+    m = np.array(m.resize((W, H), Image.BOX)) > 110; ys, xs = np.nonzero(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; sp = []
+    for y in range(y0, y1):
+        q = np.nonzero(m[y, x0:x1])[0]; sp += [int(q[0]), int(q[-1]) + 1] if len(q) else [0, 0]
+    cuts.append("    { id: '%s', x: %d, y: %d, w: %d, h: %d, foot: %d, spans: [%s] }" % (name, x0, y0, x1 - x0, y1 - y0, foot, ', '.join(map(str, sp))))
+BULBS = [[421, 32], [432, 35], [452, 35], [459, 33], [468, 31]]
+js = """var G = (typeof G !== 'undefined') ? G : (globalThis.G = {});
 
-# ======== the back wall
-rs.seed(5)
-P=C
-INFO={}
-# ---- windows: the cabin's pane and curtains, its frame and sill
-PANE=CABIN[26:56,92:127]                       # 30 x 35
-CURT=CABIN[19:45,82:92]                        # the left curtain (26 x 10)
-def window(x,y,mirror=False,name='win'):
-    L=Layer(); pw=35; ph=30
-    L.rect(x+9,y-2,pw+4,ph+4,P('pv63'),1)                             # the frame's dark
-    L.rect(x+10,y-1,pw+2,ph+2,P('pv36'),2)
-    pane=PANE[:,::-1] if mirror else PANE
-    L.blit(pane,x+11,y)
-    L.vline(x+11+pw//2,y,ph,P('pv42'))                                  # the mullion
-    L.hline(x+11,y+ph//2-2,pw,P('pv42'))
-    L.rect(x+8,y+ph,pw+6,3,P('pv51'),3); L.hline(x+8,y+ph,pw+6,P('pv14')) # the sill
-    L.rect(x+8,y+ph+3,pw+6,1,P('pv36'),2)
-    for cx,src in ((x,CURT),(x+11+pw-1,CURT[:,::-1])):
-        c=np.vstack([src,np.repeat(src[-1:],ph+6-src.shape[0]+4,0)])[:ph+8]
-        L.blit(c,cx,y-6)
-    L.hline(x-1,y-7,pw+24,P('pv36')); L.hline(x-1,y-8,pw+24,P('pv16'))   # the rod
-    put(img,L,shadow=0.8,sh_dy=1,rim_k=0.35)
-    INFO[name]=[x+11,y,pw,ph]
-window(86,28,False,'glassA'); window(280,28,True,'glassB')
-# ---- the rod rack (c0-1): a bar on the wall, seven rods, the stand on the floor
-L=Layer()
-L.rect(24,30,58,3,P('pv52'),3); L.hline(24,30,58,P('pv18')); L.hline(24,33,58,P('pv36'))
-rodcols=['pv49','pv37','pv56','pv49','pv11','pv37','pv49']
-for n,rx in enumerate(range(29,80,8)):
-    L.vline(rx,24+(n%2)*3,52-(n%2)*3,P(rodcols[n])); L.vline(rx+1,26+(n%2)*3,48-(n%2)*3,P('pv63'),1)
-    L.rect(rx-1,31,3,2,P('pv16'),1)                                     # its peg
-    L.rect(rx,60,2,14,P('pv41'),4); L.vline(rx,60,14,P('pv12'),3)      # the cork
-    L.rect(rx-2,56,3,3,P('pv49'),3); L.px(rx-2,57,P('pv37'))           # the reel
-    for k in range(3): L.px(rx,34+k*7,P('pv49'))                        # the guides
-L.box(23,72,60,5,12,P('pv52'),P('pv32'))
-for n,rx in enumerate(range(29,80,8)): L.rect(rx-1,73,3,2,P('pv9'),1)
-put(img,L)
-# ---- the gear bench under window A: two doors, tackle boxes and the lava lamp
-L=Layer()
-L.box(84,62,64,8,18,P('pv52'),P('pv29'))
-L.vline(116,71,16,P('pv36')); L.rect(112,77,2,2,P('pv12'),2); L.rect(119,77,2,2,P('pv12'),2)
-L.hline(86,86,60,P('pv36'))
-L.box(90,54,14,4,6,P('pv13'),P('pv11')); L.hline(95,53,4,P('pv49')); L.rect(95,60,4,1,P('pv49'),1)   # a teal tackle box
-L.box(106,57,11,3,5,P('pv40'),P('pv62')); L.rect(110,60,3,1,P('pv12'),1)                              # a red one
-L.box(119,58,7,3,4,P('pv12'),P('pv14'))                                                               # a tin
-LAVA=[131,39,11,16]
-L.ell(135,60,7,2,P('pv36'),1); L.rect(130,55,11,5,P('pv49'),2); L.hline(130,55,11,P('pv56')); L.vline(131,56,4,P('pv56'))   # its base
-for r in range(16):
-    w=5+int(4*np.sin(np.pi*(r+2)/19)); L.rect(135-w//2,39+r,w,1,P('pv40') if r%5 else P('pv62'),2)
-L.ell(134,44,2,2,P('pv18'),2); L.ell(136,50,2,3,P('pv52'),2)
-L.rect(132,36,7,3,P('pv49'),2); L.hline(132,36,7,P('pv56'))                                                                    # its cap
-put(img,L); INFO['lava']=LAVA
-# ---- the lure wall (c4-5): a pegboard of lures over a glass case
-L=Layer()
-L.rect(152,22,60,38,P('pv42'),2); L.rect(154,24,56,34,P('pv8'),4)
-for yy in range(26,58,4):
-    for xx in range(156,210,4): L.px(xx,yy,P('pv22'))
-lc=['pv6','pv13','pv12','pv7','pv10','pv18','pv47','pv12','pv13','pv40','pv44','pv7']
-for n in range(12):
-    lx=158+(n%4)*13; ly=27+(n//4)*10; col=P(lc[n])
-    L.px(lx+2,ly,P('pv49')); L.px(lx+2,ly+1,P('pv49'))
-    L.rect(lx,ly+2,6,2,col,6); L.px(lx,ly+2,col*1.25); L.px(lx+5,ly+3,P('pv9'))
-    L.px(lx+1,ly+4,P('pv49')); L.px(lx+4,ly+4,P('pv49')); L.px(lx+4,ly+5,P('pv56'))
-L.box(150,62,64,9,17,P('pv31'),P('pv32'),edge=P('pv49'))
-for n in range(9): L.rect(154+n*6,64+(n%2)*2,4,1,P(lc[n]),5)
-L.rect(150,61,64,1,P('pv42'),2); L.vline(182,72,15,P('pv36')); L.hline(152,86,60,P('pv36'))
-put(img,L)
-# ---- the plaque (c6) and the clock (c7)
-L=Layer()
-L.ell(229,34,14,7,P('pv32')); L.ell(229,33,12,5,P('pv52'))
-L.rect(219,32,16,4,P('pv44'),6); L.hline(220,35,14,P('pv12')); L.rect(235,31,4,6,P('pv44'),4); L.px(221,33,P('pv9'))
-L.hline(220,32,14,P('pv53'))
-put(img,L,shadow=0.75,sh_dy=2)
-L=Layer(); L.ell(261,32,11,11,P('pv36')); L.ell(261,32,10,10,P('pv16')); L.ell(261,32,9,9,P('pv12'),2)
-for a in range(12):
-    import math; L.px(int(round(261+7.6*math.sin(a*math.pi/6))),int(round(32-7.6*math.cos(a*math.pi/6))),P('pv58'))
-put(img,L,shadow=0.75,sh_dy=2); INFO["clock"]=[261,32]
-# ---- the guitar on its stand (c7)
-L=Layer()
-L.rect(259,52,3,14,P("pv36"),2); L.vline(260,52,14,P("pv16")); L.rect(258,48,5,5,P("pv42"),2)
-L.ell(260,72,7,6,P('pv29')); L.ell(260,82,9,6,P('pv29')); L.ell(260,72,6,5,P('pv52')); L.ell(260,82,8,5,P('pv52'))
-L.ell(260,75,2,2,P('pv9'),1); L.rect(256,84,9,2,P('pv36'),1); L.vline(260,53,19,P("pv49"),2)
-L.rect(253,86,15,2,P('pv36'),1)
-put(img,L)
-# ---- the side table with the radio under window B
-L=Layer()
-L.box(282,64,52,6,4,P('pv52'),P('pv29')); L.rect(284,74,3,14,P('pv32'),2); L.rect(329,74,3,14,P('pv32'),2)
-L.box(290,50,28,4,10,P('pv37'),P('pv11'),edge=P('pv49'))
-L.rect(293,56,10,6,P('pv49'),4)
-for k in range(5): L.vline(294+2*k,56,6,P('pv37'))
-L.rect(305,55,10,4,P('pv12'),3); L.vline(309,55,4,P('pv6'))
-L.rect(306,60,2,2,P('pv56'),2); L.rect(311,60,2,2,P('pv56'),2); L.vline(316,40,10,P('pv49'),2)
-L.box(322,58,9,3,6,P('pv41'),P('pv17'))
-put(img,L); INFO['dial']=[305,55,10,4]
-# ---- the shelves behind the counter (c10-13), with the string of lights over them
-L=Layer()
-L.rect(344,24,122,64,P('pv36'),3); L.rect(346,26,118,60,P('pv42'),4)
-for sy in (40,56,72): L.rect(344,sy,122,3,P('pv32'),3); L.hline(344,sy,122,P('pv52'))
-L.vline(405,26,60,P('pv36')); L.vline(406,26,60,P('pv16'))
-items=[]
-def jar(x,y,col):
-    L.rect(x,y-9,6,9,P('pv3'),4); L.rect(x+1,y-6,4,5,P(col),5); L.rect(x,y-11,6,2,P('pv12'),3)
-def can(x,y,col):
-    L.rect(x,y-7,5,7,P(col),5); L.hline(x,y-7,5,P('pv49')); L.vline(x+4,y-6,6,np.asarray(P(col))*0.7)
-def box_(x,y,w,h,col):
-    L.rect(x,y-h,w,h,P(col),4); L.hline(x,y-h,w,np.asarray(P(col))*1.2); L.vline(x+w-1,y-h+1,h-1,np.asarray(P(col))*0.7)
-x=349
-for f in [lambda x:jar(x,40,'pv44'),lambda x:jar(x,40,'pv62'),lambda x:jar(x,40,'pv10'),lambda x:can(x,40,'pv6'),lambda x:can(x,40,'pv6'),lambda x:can(x,40,'pv13'),lambda x:box_(x,40,10,8,'pv12'),lambda x:jar(x,40,'pv44')]:
-    f(x); x+=7 if x<399 else 0
-x=409
-for col in ['pv13','pv40','pv12','pv7','pv13','pv41']: box_(x,40,8,7+(x%3),col); x+=9
-x=349
-for col in ['pv12','pv12','pv14','pv12']: box_(x,56,12,9,col); L.rect(x+3,56-6,6,2,P('pv6'),3); x+=13
-x=409
-for k in range(8): can(x,56,['pv6','pv13','pv10','pv6','pv40','pv13','pv6','pv44'][k]); x+=7
-x=349
-for col in ['pv31','pv13','pv31','pv13','pv31','pv13','pv31']: box_(x,72,7,10,col); x+=8
-x=409
-for k in range(6): jar(x,72,['pv62','pv44','pv10','pv62','pv44','pv10'][k]); x+=9
-L.rect(349,74,110,12,P('pv32'),4); L.vline(375,74,12,P('pv36')); L.vline(405,74,12,P('pv36')); L.vline(435,74,12,P('pv36'))
-for kx in (370,380,400,410,430,440): L.rect(kx,79,2,2,P('pv49'),2)
-put(img,L)
-# the string of lights
-bulbs=[]
-pts=[(342,22),(404,22),(468,22)]
-for (x0,y0),(x1,y1) in zip(pts[:-1],pts[1:]):
-    for xx in range(x0,x1+1):
-        u=(xx-x0)/(x1-x0); yy=int(round(y0+4*4*u*(1-u))); img[yy,xx]=C('pv9')
-    for k in range(1,6):
-        u=k/6; bx=int(round(x0+(x1-x0)*u)); by=int(round(y0+16*u*(1-u)))+1
-        img[by,bx]=C('pv12'); img[by+1,bx]=C('pv18'); img[by,bx-1]=C('pv52')*0.8; bulbs.append([bx,by])
-INFO['bulbs']=bulbs
-# ---- the drinks cooler (c14)
-L=Layer()
-L.rect(470,24,40,64,P('pv62'),4); L.rect(471,25,38,4,P('pv40'),4); L.hline(471,25,38,P('pv6'))
-L.rect(474,31,32,52,P('pv63'),2); L.rect(475,32,30,50,P('pv25'),3)
-for sy in (44,57,70):
-    L.hline(475,sy+1,30,P('pv49'))
-    for k in range(6):
-        col=['pv6','pv13','pv12','pv10','pv6','pv41'][(k+sy)%6]
-        L.rect(477+k*5,sy-7,3,7,P(col),6); L.px(478+k*5,sy-8,P('pv49'))
-L.vline(503,40,30,P('pv49')); L.vline(504,40,30,P('pv56'))
-L.rect(472,84,36,4,P('pv24'),2)
-put(img,L); INFO['fridge']=[475,32,30,50]
-
-
-
-# ======== the floor
-rs.seed(5)
-P=C
-BG=['pv30','pv5','pv0','pv15','pv61','pv45','pv50','pv33','pv1','pv21','pv35']
-def biggest(m):
-    lab=np.zeros(m.shape,int); best=None; n=0
-    for y in range(m.shape[0]):
-        for x in range(m.shape[1]):
-            if m[y,x] and not lab[y,x]:
-                n+=1; st=[(y,x)]; lab[y,x]=n; cnt=0
-                while st:
-                    a,b=st.pop(); cnt+=1
-                    for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
-                        p,q=a+dy,b+dx
-                        if 0<=p<m.shape[0] and 0<=q<m.shape[1] and m[p,q] and not lab[p,q]: lab[p,q]=n; st.append((p,q))
-                if best is None or cnt>best[1]: best=(n,cnt)
-    return lab==best[0]
-def plant(name,y0,y1,x0,x1,at_x,foot_y,prop=None,foot=None):
-    c,m=cut(y0,y1,x0,x1,BG); m=biggest(m); L=Layer(); L.blit(c,at_x,foot_y-c.shape[0],m); put(img,L,shadow=0.7,sh_dy=2,rim_k=0.3,prop=prop,foot=foot)
-# ---- mats first (flat): before the counter, the door's mat, a runner by the coolers
-def mat(x,y,w,h,col='pv22'):
-    L=Layer(); L.rect(x,y,w,h,P(col),1.5); L.rect(x+1,y+1,w-2,h-2,np.asarray(P(col))*1.12,1.5); put(img,L,rim='pv19',shadow=0,rim_k=0.5)
-mat(338,148,132,26)
-mat(240,306,40,12,'pv33')
-# ---- the braided rug (c4-6, r3-5)
-L=Layer(); cx,cy=196,195
-rings=['pv38','pv3','pv51','pv58','pv44','pv14','pv26','pv41','pv53','pv3','pv38','pv14']
-yy,xx=np.mgrid[0:H,0:W]; ang=np.arctan2(yy-cy,(xx-cx)*0.9)
-for k,col in enumerate(rings):
-    m=L.ell(cx,cy,46-k*3.7,40-k*3.25,P(col),1.5)
-    braid=m&(np.mod(np.floor(ang*(14+k*0.0)/np.pi*4)+k,2)==0)
-    L.c[braid]*=0.86
-put(img,L,rim='pv19',shadow=0.85,sh_dy=1,rim_k=0.5)
-# ---- the counter (c10-13, r2): top, front, the till, the bell, the lamp, papers and his mug
-L=Layer()
-L.box(340,104,130,18,22,P('pv52'),P('pv29'))
-L.hline(340,104,130,P('pv18')); L.hline(340,121,130,P('pv18'))
-for gy in (108,113,117): 
-    for gx in range(342,468,9): L.hline(gx,gy+(gx//9)%2,5,P('pv29'),1)
-for px_ in range(344,468,31):
-    L.rect(px_,126,27,14,P('pv32'),1.5); L.rect(px_+2,128,23,10,P('pv29'),2); L.hline(px_+2,128,23,P('pv52'))
-L.hline(340,143,130,P('pv36'))
-L.box(348,94,24,8,12,P('pv37'),P('pv11'),edge=P('pv49'))      # the till
-L.rect(351,96,18,4,P('pv49'),3); L.rect(353,97,4,1,P('pv12'),2); L.rect(359,97,8,1,P('pv13'),2)
-L.rect(350,106,20,3,P('pv14'),3)
-L.ell(382,110,3,2,P('pv49'),3); L.px(382,107,P('pv49'))          # the bell
-L.rect(392,108,14,9,P('pv12'),3); L.hline(394,110,10,P('pv3')); L.hline(394,112,8,P('pv3'))   # the paper
-L.rect(418,108,9,3,P('pv36'),2); L.vline(422,100,8,P('pv56')); L.rect(416,96,13,5,P('pv44'),4); L.hline(416,96,13,P('pv10'))  # the lamp
-L.rect(442,106,6,6,P('pv12'),3); L.vline(448,107,3,P('pv12')); L.rect(443,106,4,1,P('pv36'),1)   # the mug
-L.rect(456,104,8,8,P('pv3'),4); L.rect(457,102,6,2,P('pv12'),2); L.rect(457,106,6,4,P('pv6'),5) # a jar of lures
-put(img,L,prop='counter',foot=146); INFO['desk']=[422,100]; INFO['mug']=[445,104]
-# ---- the left wall: worms, crickets, the tank, the freezer with the cat
-L=Layer()
-L.box(22,104,30,12,24,P('pv12'),P('pv41'))                       # the worms' cooler
-L.hline(22,110,30,P('pv14')); L.rect(26,122,22,5,P('pv6'),5); L.rect(30,123,14,1,P('pv12'),2); L.rect(33,133,8,2,P('pv49'),2)
-put(img,L,prop='worms',foot=146); L=Layer()
-L.box(22,140,30,10,24,P('pv32'),P('pv29'))                       # the crickets' crate, its lid a screen
-for k in range(24,50,3): L.vline(k,141,8,P('pv49'),3)
-for k in range(142,149,3): L.hline(23,k,28,P('pv49'),3)
-for k in range(154,172,5): L.hline(22,k,30,P('pv36'))
-L.rect(30,158,14,6,P('pv12'),3); L.rect(32,160,10,1,P('pv44'),2)
-put(img,L,prop='crickets',foot=178); L=Layer()
-L.box(21,174,32,6,22,P('pv49'),P('pv13'),edge=P('pv12'))          # the minnow tank
-L.vgrad(23,181,28,18,P('pv13'),P('pv31'),5)
-for k in range(24,50,4): L.rect(k,197,3,2,P('pv41'),6)
-L.vline(26,186,11,P('pv44'),3); L.vline(28,190,7,P('pv10'),3); L.vline(46,188,9,P('pv44'),3)
-L.box(20,202,34,3,8,P('pv32'),P('pv42'))
-put(img,L,prop='tank',foot=210); INFO['tank']=[23,181,28,18]
-L=Layer()
-L.box(21,218,32,26,30,P('pv12'),P('pv41'))                        # the freezer
-L.hline(21,231,32,P('pv14')); L.rect(33,246,8,2,P('pv49'),2); L.hline(21,273,32,P('pv36'))
-# the cat asleep on it
-L.ell(36,226,9,6,P('pv29'),3); L.ell(36,225,8,5,P('pv18'),6); L.ell(31,222,4,4,P('pv52'),5)
-L.px(28,218,P('pv29')); L.px(29,217,P('pv29')); L.px(33,218,P('pv29')); L.px(34,217,P('pv29'))
-L.hline(29,223,2,P('pv9')); L.hline(32,223,2,P('pv9')); L.rect(38,224,7,1,P('pv32'),3)
-L.ell(41,229,5,2,P('pv52'),5)
-put(img,L,prop='freezer',foot=274); INFO['catz']=[38,214]
-# ---- the floor lamp (c3, r3)
-L=Layer()
-L.ell(132,175,7,3,P('pv36'),2); L.ell(132,174,5,2,P('pv16'),2)
-L.vline(132,136,38,P('pv36')); L.vline(133,136,38,P('pv16'))
-for r in range(14):
-    w=10+r; L.rect(132-w//2,122+r,w,1,P('pv12') if r<11 else P('pv41'),4)
-L.hline(126,122,13,P('pv14'))
-put(img,L,prop='lamp',foot=178); INFO['lamp']=[132,130]
-# ---- the armchair (c2, r6)
-L=Layer()
-L.rect(86,232,30,14,P('pv31'),4); L.hline(86,232,30,P('pv11'))
-L.box(86,244,30,12,8,P('pv13'),P('pv31'))
-L.box(84,240,5,14,8,P('pv31'),P('pv25')); L.box(113,240,5,14,8,P('pv31'),P('pv25'))
-L.rect(87,264,2,6,P('pv36'),1); L.rect(113,264,2,6,P('pv36'),1)
-L.rect(92,246,14,8,P('pv40'),5); L.hline(92,246,14,P('pv6'))      # a cushion
-put(img,L,prop='chair',foot=274)
-# ---- the bait island (c8-9, r5): a low table, a minnow bucket, a net, a stack of crates
-L=Layer()
-L.box(278,212,60,14,10,P('pv52'),P('pv29'))
-L.rect(281,236,3,6,P('pv32'),1); L.rect(332,236,3,6,P('pv32'),1)
-L.ell(292,212,7,3,P('pv49'),3); L.rect(285,212,15,9,P('pv49'),4); L.ell(292,212,6,2,P('pv13'),4); L.vline(299,213,8,P('pv37'))
-L.box(306,204,14,6,8,P('pv41'),P('pv17')); L.box(307,198,12,5,6,P('pv12'),P('pv14'))
-L.rect(324,202,10,10,P('pv8'),5); L.hline(324,202,10,P('pv56')); L.rect(326,204,6,6,P('pv22'),4)
-put(img,L,prop='island',foot=242)
-L=Layer(); L.vline(330,190,36,P('pv36')); L.vline(331,190,36,P('pv16'))
-L.ell(330,188,6,6,P('pv49'),3); L.ell(330,188,5,5,P('pv22'),4)
-for k in range(-4,5,2): L.vline(330+k,184,9,P('pv49'),3)
-put(img,L,prop='island',foot=242)
-# ---- the tackle display (c11-13, r6): a long low table on a mat, reels, boxes, a net bin, a stool
-mat(364,236,110,52,'pv22')
-L=Layer()
-L.box(372,236,90,16,14,P('pv52'),P('pv29'))
-for px_ in range(376,460,22): L.rect(px_,254,18,8,P('pv32'),1.5)
-L.rect(374,266,3,6,P('pv32'),1); L.rect(457,266,3,6,P('pv32'),1)
-for k in range(4):
-    rx=378+k*12; L.ell(rx,240,4,4,P('pv37'),1.5); L.ell(rx,240,2,2,P('pv49'),1.5); L.rect(rx+3,239,3,1,P('pv56'),1)     # reels
-L.box(428,234,14,6,6,P('pv13'),P('pv11')); L.box(444,236,12,5,5,P('pv40'),P('pv62'))
-L.rect(426,246,30,4,P('pv12'),1.5); L.hline(428,247,26,P('pv3'))
-put(img,L,prop='display',foot=274)
-L=Layer()
-L.box(476,206,24,8,26,P('pv36'),P('pv32')); L.ell(488,206,11,4,P('pv16'),1.5)     # a barrel of nets
-L.ell(488,199,11,8,P('pv22'),1.5)
-for k in range(479,499,2): L.vline(k,193,12,P('pv33') if k%4 else P('pv8'),1.5)
-for k in range(479,499,4): L.vline(k,190,16,P('pv56'),1.5)
-L.ell(484,190,6,3,P('pv49'),1.5); L.ell(494,188,5,3,P('pv49'),1.5)
-L.hline(476,220,24,P('pv49')); L.hline(476,228,24,P('pv49'))
-put(img,L,prop='barrel',foot=242)
-# ---- plants from the cabin
-plant('monstera',148,206,100,130,470,306,'palm',306)
-plant('small',240,275,22,44,24,338,'plant',338)
-plant('bedplant',118,152,482,504,218,88)
-plant('wallplant',60,88,404,424,330,62)
-save(img,'room_rgb.png')
-
-
-# ======== the cabin's keys
-def lab(rgb):
-    c=np.clip(rgb,0,255)/255; c=np.where(c<=0.04045,c/12.92,((c+0.055)/1.055)**2.4)
-    M=np.array([[0.4124,0.3576,0.1805],[0.2126,0.7152,0.0722],[0.0193,0.1192,0.9505]]); X=(c@M.T)/np.array([0.95047,1,1.08883])
-    f=np.where(X>0.008856,np.cbrt(X),7.787*X+16/116)
-    return np.stack([116*f[...,1]-16,500*(f[...,0]-f[...,1]),200*(f[...,1]-f[...,2])],-1)
-def nearest(img):
-    L=lab(img.reshape(-1,3)); P=lab(LUT)
-    d=((L[:,None,:]-P[None])**2).sum(-1); return d.argmin(1).reshape(img.shape[:2])
-
-
-# ======== out
-idx=nearest(img); save(LUT[idx],'room.png')
-def pieces(m):
-    # the connected pieces of a mask (8-neighbours), so no cut paints the floor between them
-    lab=np.zeros(m.shape,int); n=0; out=[]
-    for y,x in zip(*np.nonzero(m)):
-        if lab[y,x]: continue
-        n+=1; st=[(y,x)]; lab[y,x]=n; pc=np.zeros_like(m)
-        while st:
-            a_,b_=st.pop(); pc[a_,b_]=True
-            for dy in (-1,0,1):
-                for dx in (-1,0,1):
-                    p_,q_=a_+dy,b_+dx
-                    if 0<=p_<H and 0<=q_<W and m[p_,q_] and not lab[p_,q_]: lab[p_,q_]=n; st.append((p_,q_))
-        out.append(pc)
-    return out
-cuts=[]
-m,foot=PROPS['counter']; m=m.copy(); m[:104]=False; PROPS['counter']=(m,foot)   # its top only: Rusty stands behind the till and the lamp
-for name,(mm,foot) in PROPS.items():
-  for k,m in enumerate(sorted(pieces(mm),key=lambda q:-q.sum())):
-    if m.sum()<6: continue
-    if k: name_=name+'_'+str(k)
-    else: name_=name
-    ys,xs=np.nonzero(m); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
-    spans=[]
-    for y in range(y0,y1):
-        r=np.nonzero(m[y,x0:x1])[0]
-        spans+= [int(r[0]),int(r[-1])+1] if len(r) else [0,0]
-    cuts.append("    { id: '%s', x: %d, y: %d, w: %d, h: %d, foot: %d, spans: [%s] }"%(name_,x0,y0,x1-x0,y1-y0,foot,', '.join(map(str,spans))))
-head="""var G = (typeof G !== 'undefined') ? G : (globalThis.G = {});
-
-// The bait shop in the cabin's look (2026-12-18, the user: "the same proportions like the cabin so
-// it feels like its the same game with a consistent style"): the room at the cabin's 528x352, its
-// shell, window and plants copied from the cabin picture, the shop's things painted in the cabin's
-// three-quarter view, every pixel one of the cabin's own 64 keys (js/gfx/sprites.js pv0-pv63).
-// Made with tools/art/shop_room.py. Each row a string, a character per pixel: the index of its key.
-// bulbs: the string lights' globes (room px), for their glow at night. cuts: the things the fisher
-// can pass behind: {id, x, y, w, h (room px), foot (the y it stands on), spans (per row of the
-// rectangle, the first and one past the last pixel of the thing itself)}.
+// The bait shop (2026-12-25, the user: a low-poly room of the late 90s, seen as the cabin is): the
+// user's picture (tools/art/ref/shop2.webp), its furniture sized to the fisher and set on the
+// walk's tiles, sampled to the room's 528x352 and held to 64 keys of its own (js/gfx/sprites.js
+// ps0-ps63), made with tools/art/shop_room.py. Each row a string, a character per pixel: the index
+// of its key. bulbs: the string lights' globes (room px), for their glow at night. cuts: the
+// furniture the fisher can pass behind: {id, x, y, w, h (room px), foot (the y it stands on), spans
+// (per row of the rectangle, the first and one past the last pixel of the thing itself)}.
 G.gfx = G.gfx || {};
 G.gfx.shopArt = {
 """
-out=head+"  keys: [%s],\n"%', '.join("'%s'"%k for k in KEYS)
-out+="  bulbs: [%s],\n"%', '.join('[%d, %d]'%tuple(b) for b in INFO['bulbs'])
-out+="  cuts: [\n"+',\n'.join(cuts)+"\n  ],\n"
-out+="  rows: [\n"+',\n'.join("    '"+''.join(CH[v] for v in r)+"'" for r in idx)+"\n  ]\n};\n"
-open(ROOT+'js/gfx/shop_art.js','w').write(out)
-print('places', {k:v for k,v in INFO.items() if k!='bulbs'})
-print('bulbs', INFO['bulbs'])
+js += "  keys: [%s],\n  bulbs: %s,\n  cuts: [\n%s\n  ],\n  rows: [\n%s\n  ]\n};\n" % (', '.join("'ps%d'" % i for i in range(64)), BULBS, ',\n'.join(cuts), ',\n'.join("    '" + ''.join(CH[v] for v in q) + "'" for q in idx))
+open(os.path.join(ROOT, 'js/gfx/shop_art.js'), 'w', newline='\n').write(js)
+p = os.path.join(ROOT, 'js/gfx/sprites.js'); s = open(p, newline='').read()
+block = "    // The bait shop's 64 keys (js/gfx/shop_art.js, written by tools/art/shop_room.py). Interior keys only.\n"
+for i in range(0, 64, 8): block += '    ' + ' '.join("ps%d: '#%02x%02x%02x'," % ((j,) + tuple(K[j])) for j in range(i, i + 8)) + '\n'
+s = re.sub(r"    // The bait shop's 64 keys.*?\n(    ps\d+: .*\n)+", '', s)
+at = s.index("    // Phase 128 (the cabin as the user drew it"); s = s[:at] + block + s[at:]
+if " ps63" not in s[s.index('INTERIOR'):]: s = s.replace(" pv63')", " pv63 " + ' '.join('ps%d' % i for i in range(64)) + "')", 1)
+open(p, 'w', newline='').write(s)
+if len(sys.argv) > 1: Image.fromarray(K[idx].astype(np.uint8)).resize((W * 3, H * 3), Image.NEAREST).save(sys.argv[1])
+print('cuts', len(cuts))

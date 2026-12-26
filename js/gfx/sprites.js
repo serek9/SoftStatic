@@ -99,6 +99,15 @@ G.gfx.sprites = (function () {
     // Phase 115 (the shop as a warm lakeside refuge, the user's reference 2026-11-13): cedar
     // boards, orange-brown and honey where the lamps reach. Interior keys only.
     cedar_deep: '#2e120a', cedar_dark: '#4e1e10', cedar: '#6e2c14', cedar_mid: '#8e3a18', cedar_hi: '#a84a1e', cedar_lit: '#c4642a', cedar_glow: '#dc8a40',
+    // The bait shop's 64 keys (js/gfx/shop_art.js, written by tools/art/shop_room.py). Interior keys only.
+    ps0: '#0e0a0f', ps1: '#554720', ps2: '#87462e', ps3: '#f47e1b', ps4: '#7e371f', ps5: '#271b28', ps6: '#697ab7', ps7: '#7b3d44',
+    ps8: '#421916', ps9: '#da5d18', ps10: '#46212b', ps11: '#75262d', ps12: '#a15449', ps13: '#6a2d1a', ps14: '#996265', ps15: '#b67470',
+    ps16: '#fee547', ps17: '#61276d', ps18: '#994326', ps19: '#9fa816', ps20: '#57131f', ps21: '#1d1116', ps22: '#fcb62d', ps23: '#513f4d',
+    ps24: '#5a242b', ps25: '#de9d8c', ps26: '#701524', ps27: '#84514f', ps28: '#c1511c', ps29: '#2e1718', ps30: '#ec2126', ps31: '#65383e',
+    ps32: '#381c28', ps33: '#a05331', ps34: '#f69035', ps35: '#453f71', ps36: '#902f31', ps37: '#5e244c', ps38: '#ab3266', ps39: '#ae2e30',
+    ps40: '#3a353b', ps41: '#cd3f54', ps42: '#842c69', ps43: '#8e1a29', ps44: '#d86a2d', ps45: '#7e811d', ps46: '#b6644d', ps47: '#d37755',
+    ps48: '#2e1e47', ps49: '#cd877a', ps50: '#64312b', ps51: '#743b2e', ps52: '#3f321a', ps53: '#8f4644', ps54: '#5a5387', ps55: '#ea9263',
+    ps56: '#552518', ps57: '#6e5b2b', ps58: '#664857', ps59: '#913b16', ps60: '#503036', ps61: '#40265e', ps62: '#ac4920', ps63: '#ba5b2d',
     // Phase 128 (the cabin as the user drew it, js/gfx/cabin_art.js): its 64 keys. Interior keys only.
     // Since 2026-12-18 the bait shop (js/gfx/shop_art.js) is painted in these same keys.
     pv0: '#3c212d', pv1: '#291820', pv2: '#501222', pv3: '#8a5b52', pv4: '#6b383e', pv5: '#472430', pv6: '#b62a2c', pv7: '#9b3e6b',

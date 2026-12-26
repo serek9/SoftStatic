@@ -21,11 +21,10 @@ python3 room2.py        # samples it to the room and finds its 64 keys (room.pkl
 python3 room3.py        # shop_art.js (rows, keys, bulbs) and room_pal.txt (the ps* keys)
 ```
 
-Since 2026-12-18 the shop is no longer the reference picture: `python3 shop_room.py` (from any
-folder) builds it at the cabin's size and in the cabin's own 64 keys, from the cabin picture and
-the shop's things painted in its style, and writes `js/gfx/shop_art.js` (rows, keys, bulbs, cuts);
-previews go to `out_shop/`. The places `js/ui/shop_room.js` animates are printed at the end. The
-scripts above (`room.py`, `room2.py`, `room3.py`) made the old shop and no longer apply to it.
+Since 2026-12-25 the shop is another picture, `ref/shop2.webp`: `python3 shop_room.py [preview.png]`
+(from any folder) cuts its furniture out, sizes it to the fisher, sets it on the walk's tiles and
+writes `js/gfx/shop_art.js` and the `ps*` keys in `js/gfx/sprites.js` itself. The scripts above
+(`room.py`, `room2.py`, `room3.py`) made the first shop from `ref/shop.png` and no longer apply.
 
 Then copy the `.js` into `js/gfx/` and the palette lines into `js/gfx/sprites.js` (replacing the
 `pf*`/`pd*`/`pr*` or `ps*` block, and keeping the keys in the INTERIOR list), and run
